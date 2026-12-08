@@ -6,7 +6,7 @@
 //                     end-to-end with a clearly labeled local fallback evaluator
 //                     (keyword-overlap scoring + scripted follow-ups) — the demo
 //                     never crashes without a key.
-//   GEMINI_MODEL      Model name, default "gemini-2.5-flash". Swap models via
+//   GEMINI_MODEL      Model name, default "gemini-3.5-flash-lite". Swap models via
 //                     this env var only — no code change needed.
 //   DELAY_FLAG_SEC    Seconds of silence before an answer counts as a cheating
 //                     suspicion flag (default 25). Flag only — never auto-fail.
@@ -22,7 +22,7 @@ const path = require('path');
 const E = process.env;
 const PORT = Number(E.PORT || 3000);
 const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
-const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
 const DATA_DIR = E.SHAFAWY_DATA_DIR || path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
