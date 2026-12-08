@@ -6,7 +6,7 @@
 //                     end-to-end with a clearly labeled local fallback evaluator
 //                     (keyword-overlap scoring + scripted follow-ups) — the demo
 //                     never crashes without a key.
-//   GEMINI_MODEL      Model name, default "gemini-3.6-flash". Swap models via
+//   GEMINI_MODEL      Model name, default "gemini-3.5-flash". Swap models via
 //                     this env var only — no code change needed.
 //   GROQ_API_KEY      OPTIONAL: Groq API key (free tier, no card). Second free
 //                     provider (DeepSeek R1 Distill / Llama 3.3 70B). When set,
@@ -28,7 +28,7 @@ const path = require('path');
 const E = process.env;
 const PORT = Number(E.PORT || 3000);
 const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
-const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.6-flash';
+const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.5-flash';
 const GROQ_API_KEY = E.GROQ_API_KEY || '';
 const GROQ_MODEL = E.GROQ_MODEL || 'deepseek-r1-distill-llama-70b';
 const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
