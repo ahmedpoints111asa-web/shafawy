@@ -6,7 +6,7 @@
 //                     end-to-end with a clearly labeled local fallback evaluator
 //                     (keyword-overlap scoring + scripted follow-ups) — the demo
 //                     never crashes without a key.
-//   GEMINI_MODEL      Model name, default "gemini-3.5-flash". Swap models via
+//   GEMINI_MODEL      Model name, default "gemini-3.5-flash-lite". Swap models via
 //                     this env var only — no code change needed.
 //   GROQ_API_KEY      OPTIONAL: Groq API key (free tier, no card). Second free
 //                     provider (DeepSeek R1 Distill / Llama 3.3 70B). When set,
@@ -28,7 +28,7 @@ const path = require('path');
 const E = process.env;
 const PORT = Number(E.PORT || 3000);
 const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
-const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.5-flash';
+const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GROQ_API_KEY = E.GROQ_API_KEY || '';
 const GROQ_MODEL = E.GROQ_MODEL || 'deepseek-r1-distill-llama-70b';
 const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
@@ -77,7 +77,7 @@ try { EXAMINER_PROMPT = fs.readFileSync(path.join(__dirname, 'prompts', 'mano-ex
 catch (e) { EXAMINER_PROMPT = 'You are مانو, a friendly Egyptian-Arabic oral examiner. Ask one question at a time, evaluate answers by meaning, and reply in JSON only.'; }
 
 /* ---------------- Gemini (free tier) via REST fetch ---------------- */
-async function geminiJSON(prompt, { timeoutMs = 30000 } = {}) {
+async function geminiJSON(prompt, { timeoutMs = 60000 } = {}) {
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(GEMINI_MODEL) + ':generateContent?key=' + encodeURIComponent(GEMINI_API_KEY);
   const ctrl = new AbortController();
