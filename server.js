@@ -8,6 +8,12 @@
 //                     never crashes without a key.
 //   GEMINI_MODEL      Model name, default "gemini-3.6-flash". Swap models via
 //                     this env var only — no code change needed.
+//   GROQ_API_KEY      OPTIONAL: Groq API key (free tier, no card). Second free
+//                     provider (DeepSeek R1 Distill / Llama 3.3 70B). When set,
+//                     Groq is the automatic fallback if Gemini fails, or the
+//                     primary when LLM_PROVIDER=groq.
+//   GROQ_MODEL        Groq model name, default "deepseek-r1-distill-llama-70b".
+//   LLM_PROVIDER      Primary provider: "gemini" (default) or "groq".
 //   DELAY_FLAG_SEC    Seconds of silence before an answer counts as a cheating
 //                     suspicion flag (default 25). Flag only — never auto-fail.
 //   SHAFAWY_DATA_DIR  Data directory (default ./data). Store: db.json.
@@ -23,10 +29,22 @@ const E = process.env;
 const PORT = Number(E.PORT || 3000);
 const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
 const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.6-flash';
+const GROQ_API_KEY = E.GROQ_API_KEY || '';
+const GROQ_MODEL = E.GROQ_MODEL || 'deepseek-r1-distill-llama-70b';
 const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
 const DATA_DIR = E.SHAFAWY_DATA_DIR || path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
-const LLM_MODE = GEMINI_API_KEY ? 'gemini' : 'fallback';
+// Primary provider: gemini (default) or groq. If the requested primary has no
+// key, the other keyed provider becomes primary; with no keys at all the
+// clearly labeled local fallback is used. The non-primary keyed provider is
+// the automatic fallback if the primary call fails.
+const HAS_GEMINI = !!GEMINI_API_KEY;
+const HAS_GROQ = !!GROQ_API_KEY;
+const WANT = String(E.LLM_PROVIDER || 'gemini').toLowerCase();
+const LLM_MODE = WANT === 'groq'
+  ? (HAS_GROQ ? 'groq' : (HAS_GEMINI ? 'gemini' : 'fallback'))
+  : (HAS_GEMINI ? 'gemini' : (HAS_GROQ ? 'groq' : 'fallback'));
+const ACTIVE_MODEL = LLM_MODE === 'groq' ? GROQ_MODEL : GEMINI_MODEL;
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -91,6 +109,53 @@ function parseJSONLoose(text) {
   }
 }
 
+/* ---------------- Groq (free tier, no card) via OpenAI-compatible API ---------------- */
+async function groqJSON(prompt, { timeoutMs = 60000 } = {}) {
+  const url = 'https://api.groq.com/openai/v1/chat/completions';
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + GROQ_API_KEY },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.4
+      }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error('Groq HTTP ' + res.status);
+    const data = await res.json();
+    const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+    // Reasoning models keep their thinking in a separate field; strip any
+    // inline <think> block so only the JSON answer reaches the parser.
+    const text = String(msg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+    return parseJSONLoose(text);
+  } finally { clearTimeout(t); }
+}
+/* Route one LLM call through the primary provider, falling back to the other
+   keyed provider on failure. Returns { data, llm } so callers label the turn
+   with the provider that actually answered. */
+async function llmJSON(prompt) {
+  const order = LLM_MODE === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
+  let lastErr = null;
+  for (const p of order) {
+    if (p === 'gemini' && HAS_GEMINI) {
+      try { return { data: await geminiJSON(prompt), llm: 'gemini' }; }
+      catch (e) { lastErr = e; console.warn('Gemini call failed (' + e.message + ') — trying fallback provider'); }
+    }
+    if (p === 'groq' && HAS_GROQ) {
+      try { return { data: await groqJSON(prompt), llm: 'groq' }; }
+      catch (e) { lastErr = e; console.warn('Groq call failed (' + e.message + ') — trying fallback provider'); }
+    }
+  }
+  throw lastErr || new Error('no LLM provider available');
+}
+
 /* ---------------- local fallback (no key — demo never breaks) ----------------
    Keyword-overlap scoring against the model answer + scripted Egyptian-Arabic
    follow-ups. Clearly labeled as "fallback" in every response/report. */
@@ -147,7 +212,7 @@ function fallbackQuestionsFromLesson(lesson, count) {
 
 /* ---------------- LLM: generate questions from lesson ---------------- */
 async function generateQuestions(lesson, count, difficulty) {
-  if (!GEMINI_API_KEY) {
+  if (LLM_MODE === 'fallback') {
     return { questions: fallbackQuestionsFromLesson(lesson, count), llm: 'fallback' };
   }
   const prompt = EXAMINER_PROMPT + '\n\n---\nمهمتك الآن: توليد أسئلة امتحان شفوي من الدرس التالي.\n' +
@@ -155,7 +220,7 @@ async function generateQuestions(lesson, count, difficulty) {
     '\nمستوى الصعوبة: ' + difficulty +
     '\nأجب بكائن JSON فقط بالتنسيق المحدد في البرومبت (حقل questions).';
   try {
-    const out = await geminiJSON(prompt);
+    const { data: out, llm } = await llmJSON(prompt);
     const list = Array.isArray(out.questions) ? out.questions : [];
     if (!list.length) throw new Error('no questions returned');
     return {
@@ -166,17 +231,17 @@ async function generateQuestions(lesson, count, difficulty) {
         rubric: String(q.rubric || '').trim(),
         topic: String(q.topic || '').trim()
       })).filter(q => q.text),
-      llm: 'gemini'
+      llm
     };
   } catch (e) {
-    console.warn('Gemini question generation failed (' + e.message + ') — using fallback generator');
+    console.warn('LLM question generation failed (' + e.message + ') — using fallback generator');
     return { questions: fallbackQuestionsFromLesson(lesson, count), llm: 'fallback' };
   }
 }
 
 /* ---------------- LLM: evaluate one exam turn ---------------- */
 async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, followupsUsed }) {
-  if (!GEMINI_API_KEY) {
+  if (LLM_MODE === 'fallback') {
     const ev = fallbackEvaluate(q, studentAnswer);
     const needFollowup = ev.verdict === 'partial' && followupsUsed < 2;
     return Object.assign(ev, {
@@ -200,7 +265,7 @@ async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, follo
     '\n\nالأسئلة السابقة في هذا الامتحان:\n' + (hist || '(لا يوجد)') +
     '\n\nقيّم الإجابة بالمعنى (لا يشترط نص الكتاب)، وردّ بكائن JSON فقط بالتنسيق المحدد.';
   try {
-    const out = await geminiJSON(prompt);
+    const { data: out, llm } = await llmJSON(prompt);
     if (!out || !out.verdict) throw new Error('bad evaluation response');
     const verdict = ['correct', 'partial', 'wrong'].includes(out.verdict) ? out.verdict : 'partial';
     let nextAction = out.nextAction === 'followup' && verdict === 'partial' && followupsUsed < 2 ? 'followup' : 'next';
@@ -211,10 +276,10 @@ async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, follo
       strengths: Array.isArray(out.strengths) ? out.strengths : [],
       weaknesses: Array.isArray(out.weaknesses) ? out.weaknesses : [],
       explanation: mode === 'training' ? String(out.explanation || '') : undefined,
-      llm: 'gemini'
+      llm
     };
   } catch (e) {
-    console.warn('Gemini evaluation failed (' + e.message + ') — using fallback evaluator for this turn');
+    console.warn('LLM evaluation failed (' + e.message + ') — using fallback evaluator for this turn');
     const ev = fallbackEvaluate(q, studentAnswer);
     const needFollowup = ev.verdict === 'partial' && followupsUsed < 2;
     return Object.assign(ev, {
@@ -270,8 +335,8 @@ function buildReport(sess) {
 }
 
 /* ---------------- API ---------------- */
-app.get('/api/health', (req, res) => res.json({ ok: true, app: 'shafawy', llm: LLM_MODE, model: GEMINI_MODEL, delayFlagSec: DELAY_FLAG_SEC }));
-app.get('/api/config', (req, res) => res.json({ llm: LLM_MODE, model: GEMINI_MODEL, delayFlagSec: DELAY_FLAG_SEC, examiner: 'مانو' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, app: 'shafawy', llm: LLM_MODE, model: ACTIVE_MODEL, delayFlagSec: DELAY_FLAG_SEC }));
+app.get('/api/config', (req, res) => res.json({ llm: LLM_MODE, model: ACTIVE_MODEL, delayFlagSec: DELAY_FLAG_SEC, examiner: 'مانو' }));
 
 // Create an exam: from lesson text (LLM generates questions) OR manual questions.
 app.post('/api/exams', async (req, res) => {
@@ -439,7 +504,7 @@ app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.ht
 
 app.listen(PORT, () => {
   console.log('شفوي (Shafawy) listening on port ' + PORT);
-  console.log('Shafawy LLM: ' + LLM_MODE + (LLM_MODE === 'gemini' ? ' (model ' + GEMINI_MODEL + ')' : ' — local fallback evaluator (set GEMINI_API_KEY for the strongest free model)'));
+  console.log('Shafawy LLM: ' + LLM_MODE + (LLM_MODE === 'fallback' ? ' — local fallback evaluator (set GEMINI_API_KEY or GROQ_API_KEY for the strongest free model)' : ' (model ' + ACTIVE_MODEL + ')'));
   console.log('Shafawy store: db.json (' + DB_PATH + ')');
   console.log('Shafawy anti-cheat: delay flag after ' + DELAY_FLAG_SEC + 's (flag only, never auto-fail)');
 });
