@@ -139,17 +139,31 @@ async function groqJSON(prompt, { timeoutMs = 60000 } = {}) {
 }
 /* Route one LLM call through the primary provider, falling back to the other
    keyed provider on failure. Returns { data, llm } so callers label the turn
-   with the provider that actually answered. */
+   with the provider that actually answered. A fast failure (HTTP 503/429 or a
+   bad response, under ~15s) is retried once — the free tier blips often, and a
+   retry is cheap; a slow timeout is not retried, so a dead provider still
+   falls through to the local evaluator quickly. */
+async function callWithFastRetry(fn) {
+  const t0 = Date.now();
+  try { return await fn(); }
+  catch (e) {
+    if (Date.now() - t0 < 15000) {
+      console.warn('LLM fast failure, retrying once (' + e.message + ')');
+      return await fn();
+    }
+    throw e;
+  }
+}
 async function llmJSON(prompt) {
   const order = LLM_MODE === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
   let lastErr = null;
   for (const p of order) {
     if (p === 'gemini' && HAS_GEMINI) {
-      try { return { data: await geminiJSON(prompt), llm: 'gemini' }; }
+      try { return { data: await callWithFastRetry(() => geminiJSON(prompt)), llm: 'gemini' }; }
       catch (e) { lastErr = e; console.warn('Gemini call failed (' + e.message + ') — trying fallback provider'); }
     }
     if (p === 'groq' && HAS_GROQ) {
-      try { return { data: await groqJSON(prompt), llm: 'groq' }; }
+      try { return { data: await callWithFastRetry(() => groqJSON(prompt)), llm: 'groq' }; }
       catch (e) { lastErr = e; console.warn('Groq call failed (' + e.message + ') — trying fallback provider'); }
     }
   }
@@ -306,6 +320,16 @@ function publicExam(ex, forStudent) {
     : { n: x.n, text: x.text, topic: x.topic, modelAnswer: x.modelAnswer, rubric: x.rubric });
   return { id: ex.id, title: ex.title, subject: ex.subject, difficulty: ex.difficulty, questionCount: ex.questions.length, questions: q, created: ex.created, llm: ex.llm };
 }
+/* Report mode = the provider that evaluated the MAJORITY of turns, so one
+   flaky turn does not mislabel a whole exam that the model mostly ran. Ties
+   prefer a real provider over the local fallback. */
+function majorityLLM(sess) {
+  const c = sess.llmCounts || {};
+  const order = ['gemini', 'groq', 'fallback'];
+  let best = sess.llm || LLM_MODE, bestN = -1;
+  for (const p of order) { const n = c[p] || 0; if (n > bestN) { best = p; bestN = n; } }
+  return best;
+}
 function buildReport(sess) {
   const ex = DB.exams[sess.examId] || {};
   const results = sess.results || [];
@@ -323,10 +347,10 @@ function buildReport(sess) {
   const weaknesses = topics.filter(t => t.percent < 55).map(t => t.topic);
   return {
     sessionId: sess.id, examId: sess.examId, examTitle: ex.title || '', subject: ex.subject || '',
-    studentName: sess.studentName, mode: sess.mode, examiner: 'مانو', llm: sess.llm || LLM_MODE,
+    studentName: sess.studentName, mode: sess.mode, examiner: 'مانو', llm: majorityLLM(sess),
     score: total, max, percent, grade: gradeOf(percent),
     questionsAnswered: results.length, questionsTotal: (ex.questions || []).length,
-    results: results.map(r => ({ n: r.n, question: r.question, topic: r.topic, answer: r.answer, verdict: r.verdict, score: r.score, feedback: r.feedback, delaySec: r.delaySec, flags: r.flags || [] })),
+    results: results.map(r => ({ n: r.n, question: r.question, topic: r.topic, answer: r.answer, verdict: r.verdict, score: r.score, feedback: r.feedback, delaySec: r.delaySec, llm: r.llm, flags: r.flags || [] })),
     strengths, weaknesses, topics,
     flags: sess.flags || [],
     durationSec: sess.finished ? Math.round((sess.finished - sess.started) / 1000) : null,
@@ -388,7 +412,7 @@ app.post('/api/sessions', (req, res) => {
   const sess = {
     id: rid(), examId: ex.id, studentName: String(b.studentName || 'طالب').slice(0, 60),
     mode, state: 'active', currentIndex: 0, followupsUsed: 0, awaitingFollowup: false,
-    results: [], flags: [], llm: LLM_MODE, started: now(), lastQuestionAt: now(), finished: null
+    results: [], flags: [], llm: LLM_MODE, llmCounts: {}, started: now(), lastQuestionAt: now(), finished: null
   };
   DB.sessions[sess.id] = sess; saveDB();
   const q = ex.questions[0];
@@ -414,8 +438,13 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     const q = ex.questions[sess.currentIndex];
     if (!q) return res.status(400).json({ error: 'لا يوجد سؤال حالي.' });
 
-    // Anti-cheat: server-measured delay between question and answer start.
-    const delaySec = Math.round((now() - (sess.lastQuestionAt || sess.started)) / 1000);
+    // Anti-cheat: delay before an answer counts as a cheating suspicion flag.
+    // Prefer the delay the student's browser measured from when the question
+    // was actually shown (it excludes network/render time); fall back to the
+    // server-measured time between sending the question and receiving the answer.
+    const serverDelaySec = Math.round((now() - (sess.lastQuestionAt || sess.started)) / 1000);
+    const clientDelaySec = (b.delaySec != null && isFinite(Number(b.delaySec)) && Number(b.delaySec) >= 0) ? Math.round(Number(b.delaySec)) : null;
+    const delaySec = clientDelaySec != null ? clientDelaySec : serverDelaySec;
     const flags = [];
     if (delaySec > DELAY_FLAG_SEC) flags.push({ type: 'delay', seconds: delaySec, question: q.n, note: 'تأخر الطالب ' + delaySec + ' ثانية قبل الإجابة على السؤال ' + q.n });
     if (b.backgroundVoice) flags.push({ type: 'background-voice', question: q.n, note: 'تم رصد صوت آخر في الخلفية أثناء الإجابة' });
@@ -423,7 +452,7 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
 
     const history = sess.results.map(r => ({ q: r.question, a: r.answer, verdict: r.verdict }));
     const ev = await evaluateTurn({ q, studentAnswer: answer, history, difficulty: ex.difficulty, mode: sess.mode, followupsUsed: sess.followupsUsed });
-    const result = { n: q.n, question: q.text, topic: q.topic, answer, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, flags, explanation: ev.explanation || undefined };
+    const result = { n: q.n, question: q.text, topic: q.topic, answer, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, llm: ev.llm, flags, explanation: ev.explanation || undefined };
     // A follow-up answer completes the SAME question: update its result
     // (keep the better score) instead of adding a second row for it.
     if (sess.awaitingFollowup && sess.results.length && sess.results[sess.results.length - 1].n === q.n) {
@@ -431,7 +460,7 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
       sess.results[sess.results.length - 1] = Object.assign({}, prev, {
         answer: prev.answer + ' | متابعة: ' + answer,
         verdict: ev.verdict, score: Math.max(prev.score || 0, ev.score || 0),
-        feedback: ev.feedback, delaySec: prev.delaySec,
+        feedback: ev.feedback, delaySec: prev.delaySec, llm: ev.llm,
         flags: (prev.flags || []).concat(flags),
         explanation: ev.explanation || prev.explanation
       });
@@ -439,7 +468,11 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
       sess.results.push(result);
     }
     sess.awaitingFollowup = false;
-    if (ev.llm) sess.llm = ev.llm;
+    if (ev.llm) {
+      sess.llmCounts = sess.llmCounts || {};
+      sess.llmCounts[ev.llm] = (sess.llmCounts[ev.llm] || 0) + 1;
+      sess.llm = majorityLLM(sess);
+    }
 
     if (ev.nextAction === 'followup' && ev.followupQuestion) {
       sess.followupsUsed += 1;

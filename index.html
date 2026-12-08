@@ -117,6 +117,7 @@
     <div class="card">
       <h2>تقارير الطلاب</h2>
       <p>الدرجة، نقاط القوة والضعف، وعلامات الاشتباه بالغش (التأخير في الإجابة وغيره).</p>
+      <div style="margin-bottom:10px"><button class="btn-ghost" onclick="loadReports()">↻ حدّث التقارير</button></div>
       <div id="reportList"><p>لا توجد تقارير بعد.</p></div>
     </div>
   </section>
@@ -180,6 +181,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let sessionId = null, totalQ = 0, qNum = 0, lastReply = '';
+let questionShownAt = 0; // when the current question was displayed to the student (for the delay flag)
 let recog = null, listening = false, heardText = '';
 
 async function api(path, opts) {
@@ -194,6 +196,7 @@ function showView(v) {
   $('tabTeacher').classList.toggle('on', v === 'teacher');
   $('tabStudent').classList.toggle('on', v === 'student');
   if (v === 'student') loadStudentExams();
+  if (v === 'teacher') { loadExams(); loadReports(); }
 }
 async function loadConfig() {
   try {
@@ -209,15 +212,18 @@ async function loadExams() {
     $('examList').innerHTML = exams.length ? exams.map(e =>
       '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
       '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : 'تجريبي محلي') + '</span>' +
-      '<button class="btn-ghost" onclick="showExam(' + JSON.stringify(e.id) + ')">عرض الأسئلة</button></div>'
+      '<button class="btn-ghost" onclick="toggleExam(' + JSON.stringify(e.id) + ', this)">عرض الأسئلة</button></div>' +
+      '<div class="hide" id="eq-' + e.id + '" style="border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1338">' +
+      e.questions.map(q => '<div class="qrow"><b>س' + q.n + ':</b> ' + esc(q.text) + (q.modelAnswer ? '<br><span class="note">✓ الإجابة النموذجية: ' + esc(q.modelAnswer) + '</span>' : '') + '</div>').join('') + '</div>'
     ).join('') : '<p>لا توجد امتحانات بعد — اعمل أول امتحان من فوق.</p>';
     window._exams = exams;
   } catch (e) { $('examList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
 }
-async function showExam(id) {
-  const e = (window._exams || []).find(x => x.id === id);
-  if (!e) return;
-  alert('«' + e.title + '»\n\n' + e.questions.map(q => q.n + '. ' + q.text + '\n   ✓ ' + (q.modelAnswer || '')).join('\n\n'));
+function toggleExam(id, btn) {
+  const box = $('eq-' + id);
+  if (!box) return;
+  const hidden = box.classList.toggle('hide');
+  btn.textContent = hidden ? 'عرض الأسئلة' : 'إخفاء الأسئلة';
 }
 async function createExam() {
   const msg = $('createMsg'); msg.textContent = 'جارٍ تجهيز الامتحان… مانو بيقرأ الدرس ويجهز الأسئلة.';
@@ -290,6 +296,7 @@ function setQuestion(q) {
   $('qText').textContent = 'س' + q.n + ': ' + q.text;
   $('qTopic').textContent = q.topic ? ('الموضوع: ' + q.topic) : '';
   $('answerInput').value = ''; heardText = ''; $('transcript').textContent = 'إجابتك هتظهر هنا…';
+  questionShownAt = Date.now();
 }
 function sayMano(text) {
   lastReply = text;
@@ -332,8 +339,9 @@ async function sendAnswer() {
   if (!sessionId) return;
   $('btnSend').disabled = true;
   $('turnMsg').textContent = 'مانو بيقيّم إجابتك…';
+  const delaySec = questionShownAt ? Math.round((Date.now() - questionShownAt) / 1000) : undefined;
   try {
-    const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans }) });
+    const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans, delaySec }) });
     $('turnMsg').innerHTML = verdictAr(j.verdict) + ' — ' + j.score + '/10' + (j.feedback ? ' • ' + esc(j.feedback) : '') +
       ((j.flags || []).length ? '<br><span class="err">⚠️ ' + esc(j.flags.map(f => f.note).join('، ')) + '</span>' : '');
     if (j.explanation) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>الشرح:</b> ' + esc(j.explanation); }
@@ -343,6 +351,7 @@ async function sendAnswer() {
     if (j.nextAction === 'followup' && j.followupQuestion) {
       $('qText').textContent = 'سؤال متابعة: ' + j.followupQuestion;
       $('qTopic').textContent = 'كمّل إجابتك — مانو عايز يسمع الجزء الناقص.';
+      questionShownAt = Date.now();
     } else if (j.question) {
       qNum = j.questionNumber;
       $('progBar').style.width = Math.round(((qNum - 1) / totalQ) * 100) + '%';
