@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.22.3"},"description":"شفوي — AI oral-exam agent for Nabras Tech. مانو interviews the student by voice, grades by meaning, and reports instantly.","main":"server.js","name":"shafawy","scripts":{"start":"node server.js"},"version":"0.1.0"}

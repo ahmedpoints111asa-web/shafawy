@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شفوي — امتحان شفوي مع مانو | نبراس تك</title>
+<meta name="description" content="شفوي: وكيل ذكاء اصطناعي يمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى، ويطلع التقرير فوراً.">
+<style>
+  *{box-sizing:border-box}
+  :root{--navy:#0b1230;--navy2:#111a42;--card:#151f4d;--line:#26336f;--amber:#f5a623;--amber2:#ffcf5c;--green:#22c55e;--red:#ef4444;--ink:#eef1ff;--mut:#aab4e0}
+  body{margin:0;background:linear-gradient(180deg,#0b1230,#0a0e24 60%,#0b1230);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.7;min-height:100vh}
+  header{position:sticky;top:0;z-index:10;background:rgba(11,18,48,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .bar{max-width:1020px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--amber),#ff7a18);display:grid;place-items:center;font-size:24px;box-shadow:0 4px 16px rgba(245,166,35,.35)}
+  .brand b{font-size:22px}
+  .brand small{display:block;color:var(--mut);font-size:12px}
+  .sp{flex:1}
+  .pill{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mut)}
+  .pill b{color:var(--amber2)}
+  main{max-width:1020px;margin:0 auto;padding:18px 16px 60px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--navy2);color:var(--ink);border-radius:12px;padding:10px 18px;font-size:16px;cursor:pointer;font-family:inherit}
+  .tab.on{background:var(--amber);border-color:var(--amber);color:#231a00;font-weight:800}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+  h2{margin:0 0 6px;font-size:20px}
+  h3{margin:14px 0 6px;font-size:17px;color:var(--amber2)}
+  p{margin:6px 0;color:var(--mut)}
+  label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+  input,select,textarea{width:100%;background:#0c1338;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
+  textarea{min-height:120px;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:140px}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700}
+  .btn-amber{background:var(--amber);color:#231a00}
+  .btn-amber:hover{background:var(--amber2)}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn-green{background:var(--green);color:#04160a}
+  .btn-red{background:var(--red);color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .exam-item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .exam-item b{font-size:16px}
+  .exam-item small{color:var(--mut);display:block}
+  .tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#0c1338;border:1px solid var(--line);color:var(--mut)}
+  .tag.fallback{color:#fbbf24;border-color:#92610a}
+  .tag.gemini{color:#4ade80;border-color:#166534}
+  .report-score{font-size:56px;font-weight:900;line-height:1;color:var(--amber2)}
+  .grade{display:inline-block;background:var(--amber);color:#231a00;font-weight:800;border-radius:999px;padding:4px 14px;margin-top:6px}
+  .qrow{border-top:1px solid var(--line);padding:10px 0}
+  .qrow .v{font-weight:700}
+  .v.correct{color:#4ade80}.v.partial{color:#fbbf24}.v.wrong{color:#f87171}
+  .flag{background:#3f1d1d;border:1px solid #7f2d2d;color:#fca5a5;border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}
+  .mano{display:flex;gap:12px;align-items:flex-start}
+  .avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8 55%,#dc2626);display:grid;place-items:center;font-size:34px;flex:none;box-shadow:0 0 0 3px #f5a62333,0 6px 18px rgba(0,0,0,.4)}
+  .bubble{background:#0c1338;border:1px solid var(--line);border-radius:16px;border-start-start-radius:4px;padding:12px 14px;flex:1}
+  .bubble .who{font-size:12px;color:var(--amber2);font-weight:700}
+  .microw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .mic{width:64px;height:64px;border-radius:50%;background:var(--red);color:#fff;font-size:28px;display:grid;place-items:center;border:0;flex:none}
+  .mic.on{background:var(--green);animation:pulse 1.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 16px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  .transcript{background:#0c1338;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;min-height:52px;margin-top:10px}
+  .prog{height:10px;background:#0c1338;border-radius:999px;overflow:hidden;margin:10px 0}
+  .prog>i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--amber2));transition:width .3s}
+  .hide{display:none!important}
+  .note{font-size:13px;color:var(--mut)}
+  .err{color:#f87171;font-weight:700}
+  .ok{color:#4ade80;font-weight:700}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}.report-score{font-size:44px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">🎙️</div>
+    <div class="brand"><b>شفوي</b><small>امتحان شفوي مع مانو — من نبراس تك</small></div>
+    <div class="sp"></div>
+    <span class="pill">الممتحن: <b>مانو 🤖</b></span>
+    <span class="pill" id="llmPill">النموذج: …</span>
+  </div>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab on" id="tabTeacher" onclick="showView('teacher')">👩‍🏫 المعلم</button>
+    <button class="tab" id="tabStudent" onclick="showView('student')">🧑‍🎓 الطالب</button>
+  </div>
+
+  <!-- ============ TEACHER ============ -->
+  <section id="view-teacher">
+    <div class="card">
+      <h2>اعمل امتحان شفوي جديد</h2>
+      <p>ارفع نص الدرس ومانو يجهز الأسئلة منه — أو اكتب الأسئلة بنفسك. الأسئلة دايماً من الدرس بس، والتقييم بالمعنى مش بالحفظ.</p>
+      <div class="row">
+        <div><label>عنوان الامتحان</label><input id="exTitle" placeholder="مثال: امتحان شفوي — درس الجهاز الهضمي"></div>
+        <div><label>المادة</label><input id="exSubject" placeholder="مثال: علوم — الصف الأول الإعدادي"></div>
+      </div>
+      <div class="row">
+        <div><label>مستوى الصعوبة</label>
+          <select id="exDiff"><option>متوسط</option><option>سهل</option><option>صعب</option></select></div>
+        <div><label>عدد الأسئلة</label><input id="exCount" type="number" min="1" max="20" value="5"></div>
+      </div>
+      <label>نص الدرس (مانو يولّد الأسئلة منه)</label>
+      <textarea id="exLesson" placeholder="الصق هنا نص الدرس أو الفصل من الكتاب… (20 حرف على الأقل)"></textarea>
+      <label>أو أسئلة يدوية — سطر لكل سؤال بالصيغة: السؤال | الإجابة النموذجية | النقاط الجوهرية</label>
+      <textarea id="exManual" style="min-height:70px" placeholder="ما وظيفة المعدة؟ | هضم الطعام جزئياً بإفراز العصارة المعدية | الهضم الجزئي، العصارة المعدية"></textarea>
+      <div style="margin-top:14px" class="row">
+        <button class="btn-amber" id="btnCreate" onclick="createExam()">✨ اعمل الامتحان</button>
+        <button class="btn-ghost" onclick="loadExams()">↻ حدّث القائمة</button>
+      </div>
+      <p id="createMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>الامتحانات</h2>
+      <div id="examList"><p>جارٍ التحميل…</p></div>
+    </div>
+
+    <div class="card">
+      <h2>تقارير الطلاب</h2>
+      <p>الدرجة، نقاط القوة والضعف، وعلامات الاشتباه بالغش (التأخير في الإجابة وغيره).</p>
+      <div id="reportList"><p>لا توجد تقارير بعد.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ STUDENT ============ -->
+  <section id="view-student" class="hide">
+    <div class="card" id="stuStart">
+      <h2>ابدأ امتحانك الشفوي</h2>
+      <p>مانو هيسألك صوت، وانت تجاوب صوت. جاوب بفهمك وبأسلوبك — مش لازم نفس كلام الكتاب. ولو اتأخرت كتير في الإجابة هيتسجل ده كملاحظة للمعلم.</p>
+      <label>اسمك</label>
+      <input id="stuName" placeholder="مثال: أحمد">
+      <label>اختار الامتحان</label>
+      <select id="stuExam"></select>
+      <label>الوضع</label>
+      <select id="stuMode">
+        <option value="exam">📝 امتحان رسمي</option>
+        <option value="training">🎯 تدريب (مع تلميحات وشرح بعد كل سؤال)</option>
+      </select>
+      <div style="margin-top:14px"><button class="btn-green" onclick="startExam()">🎙️ ابدأ الامتحان مع مانو</button></div>
+      <p id="stuMsg"></p>
+      <p class="note">المايك بيشتغل في كروم وأندرويد (Web Speech API). لو المايك مش شغال، اكتب إجابتك في الخانة عادي — الامتحان هيشتغل برضه.</p>
+    </div>
+
+    <div class="card hide" id="stuExamBox">
+      <div class="mano">
+        <div class="avatar">🦸</div>
+        <div class="bubble">
+          <div class="who">مانو — الممتحن</div>
+          <div id="manoText">…</div>
+          <div class="prog"><i id="progBar" style="width:0%"></i></div>
+          <small class="note" id="progText"></small>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <h3 id="qText"></h3>
+        <p class="note" id="qTopic"></p>
+      </div>
+      <div class="microw">
+        <button class="mic" id="micBtn" onclick="toggleMic()" title="تحدث">🎤</button>
+        <div>
+          <b id="micState">دوس على المايك وتكلم</b>
+          <div class="note">أو اكتب إجابتك تحت لو المايك مش شغال</div>
+        </div>
+      </div>
+      <div class="transcript" id="transcript">إجابتك هتظهر هنا…</div>
+      <div class="row" style="margin-top:10px">
+        <input id="answerInput" placeholder="اكتب إجابتك هنا…">
+        <button class="btn-amber" id="btnSend" onclick="sendAnswer()">➤ ابعت الإجابة</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn-ghost" onclick="finishExam()">🏁 إنهاء الامتحان وعرض التقرير</button>
+      </div>
+      <p id="turnMsg"></p>
+      <div id="explainBox" class="hide" style="margin-top:10px;background:#0c2b16;border:1px solid #166534;border-radius:12px;padding:10px 12px"></div>
+    </div>
+
+    <div class="card hide" id="stuReport"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let sessionId = null, totalQ = 0, qNum = 0, lastReply = '';
+let recog = null, listening = false, heardText = '';
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ headers: { 'content-type': 'application/json' } }, opts || {}));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function showView(v) {
+  $('view-teacher').classList.toggle('hide', v !== 'teacher');
+  $('view-student').classList.toggle('hide', v !== 'student');
+  $('tabTeacher').classList.toggle('on', v === 'teacher');
+  $('tabStudent').classList.toggle('on', v === 'student');
+  if (v === 'student') loadStudentExams();
+}
+async function loadConfig() {
+  try {
+    const c = await api('/api/config');
+    $('llmPill').innerHTML = 'النموذج: <b>' + (c.llm === 'gemini' ? 'Gemini ' + c.model + ' ⚡' : 'وضع تجريبي محلي (من غير مفتاح)') + '</b>';
+  } catch (e) { $('llmPill').textContent = 'النموذج: غير متصل'; }
+}
+
+/* ---------- teacher ---------- */
+async function loadExams() {
+  try {
+    const { exams } = await api('/api/exams');
+    $('examList').innerHTML = exams.length ? exams.map(e =>
+      '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
+      '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : 'تجريبي محلي') + '</span>' +
+      '<button class="btn-ghost" onclick="showExam(' + JSON.stringify(e.id) + ')">عرض الأسئلة</button></div>'
+    ).join('') : '<p>لا توجد امتحانات بعد — اعمل أول امتحان من فوق.</p>';
+    window._exams = exams;
+  } catch (e) { $('examList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
+}
+async function showExam(id) {
+  const e = (window._exams || []).find(x => x.id === id);
+  if (!e) return;
+  alert('«' + e.title + '»\n\n' + e.questions.map(q => q.n + '. ' + q.text + '\n   ✓ ' + (q.modelAnswer || '')).join('\n\n'));
+}
+async function createExam() {
+  const msg = $('createMsg'); msg.textContent = 'جارٍ تجهيز الامتحان… مانو بيقرأ الدرس ويجهز الأسئلة.';
+  const manual = $('exManual').value.split('\n').map(s => s.trim()).filter(Boolean).map(line => {
+    const p = line.split('|').map(x => x.trim());
+    return { text: p[0] || '', modelAnswer: p[1] || '', rubric: p[2] || '', topic: '' };
+  }).filter(q => q.text);
+  try {
+    const j = await api('/api/exams', { method: 'POST', body: JSON.stringify({
+      title: $('exTitle').value, subject: $('exSubject').value, difficulty: $('exDiff').value,
+      questionCount: Number($('exCount').value) || 5,
+      lessonText: $('exLesson').value, questions: manual.length ? manual : undefined
+    }) });
+    msg.innerHTML = '<span class="ok">✅ الامتحان جاهز: ' + esc(j.exam.title) + ' — ' + j.exam.questionCount + ' أسئلة (' + (j.exam.llm === 'gemini' ? 'Gemini ⚡' : 'وضع تجريبي محلي') + ').</span>';
+    $('exLesson').value = ''; $('exManual').value = '';
+    loadExams();
+  } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+}
+async function loadReports() {
+  try {
+    const { reports } = await api('/api/reports');
+    $('reportList').innerHTML = reports.length ? reports.map(rep => reportHTML(rep)).join('') : '<p>لا توجد تقارير بعد.</p>';
+  } catch (e) { $('reportList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
+}
+function reportHTML(rep) {
+  const flags = (rep.flags || []).map(f => '<div class="flag">⚠️ اشتباه بالغش: ' + esc(f.note || f.type) + '</div>').join('');
+  const rows = (rep.results || []).map(r =>
+    '<div class="qrow"><b>س' + r.n + ':</b> ' + esc(r.question) +
+    '<br>إجابة الطالب: ' + esc(r.answer) +
+    '<br><span class="v ' + r.verdict + '">' + verdictAr(r.verdict) + ' — ' + r.score + '/10</span>' +
+    (r.delaySec != null ? ' <span class="note">• ⏱️ ' + r.delaySec + ' ثانية قبل الإجابة</span>' : '') +
+    (r.feedback ? '<br><span class="note">' + esc(r.feedback) + '</span>' : '') + '</div>'
+  ).join('');
+  return '<div class="card" style="background:#0c1338"><b>' + esc(rep.studentName) + '</b> — ' + esc(rep.examTitle) +
+    ' <span class="tag">' + (rep.mode === 'training' ? 'تدريب' : 'امتحان') + '</span> ' +
+    '<span class="tag ' + (rep.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + rep.llm + '</span>' +
+    '<div class="report-score">' + rep.percent + '%</div><span class="grade">' + esc(rep.grade) + '</span>' +
+    '<p>الدرجة: ' + rep.score + ' من ' + rep.max + (rep.durationSec != null ? ' • المدة: ' + Math.round(rep.durationSec / 60) + ' دقيقة' : '') + '</p>' +
+    (rep.strengths && rep.strengths.length ? '<p>💪 نقاط قوة: ' + esc(rep.strengths.join('، ')) + '</p>' : '') +
+    (rep.weaknesses && rep.weaknesses.length ? '<p>🎯 يحتاج مراجعة: ' + esc(rep.weaknesses.join('، ')) + '</p>' : '') +
+    flags + rows + '</div>';
+}
+function verdictAr(v) { return v === 'correct' ? '✅ صحيحة' : v === 'partial' ? '🟡 جزئية' : '❌ خاطئة'; }
+
+/* ---------- student ---------- */
+async function loadStudentExams() {
+  try {
+    const { exams } = await api('/api/exams');
+    $('stuExam').innerHTML = exams.map(e => '<option value="' + e.id + '">' + esc(e.title) + ' (' + e.questionCount + ' أسئلة)</option>').join('') || '<option value="">لا توجد امتحانات — اطلب من المعلم يعمل واحد</option>';
+  } catch (e) { $('stuExam').innerHTML = '<option value="">تعذر التحميل</option>'; }
+}
+async function startExam() {
+  const msg = $('stuMsg');
+  if (!$('stuName').value.trim()) { msg.innerHTML = '<span class="err">اكتب اسمك الأول.</span>'; return; }
+  if (!$('stuExam').value) { msg.innerHTML = '<span class="err">مفيش امتحان متاح.</span>'; return; }
+  msg.textContent = 'جارٍ بدء الامتحان…';
+  try {
+    const j = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ examId: $('stuExam').value, studentName: $('stuName').value.trim(), mode: $('stuMode').value }) });
+    sessionId = j.sessionId; totalQ = j.totalQuestions; qNum = 1;
+    $('stuStart').classList.add('hide');
+    $('stuReport').classList.add('hide');
+    $('stuExamBox').classList.remove('hide');
+    $('progBar').style.width = '0%';
+    $('progText').textContent = 'السؤال 1 من ' + totalQ;
+    sayMano(j.greeting);
+    setQuestion(j.question);
+  } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+}
+function setQuestion(q) {
+  $('qText').textContent = 'س' + q.n + ': ' + q.text;
+  $('qTopic').textContent = q.topic ? ('الموضوع: ' + q.topic) : '';
+  $('answerInput').value = ''; heardText = ''; $('transcript').textContent = 'إجابتك هتظهر هنا…';
+}
+function sayMano(text) {
+  lastReply = text;
+  $('manoText').textContent = text;
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar-EG';
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(x => /ar[-_]EG/i.test(x.lang)) || vs.find(x => /^ar/i.test(x.lang));
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  } catch (e) { /* voice is best-effort; text is always shown */ }
+}
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('المتصفح ده مش بيدعم التعرّف على الصوت — اكتب إجابتك في الخانة.'); return; }
+  if (listening) { try { recog.stop(); } catch (e) {} return; }
+  recog = new SR();
+  recog.lang = 'ar-EG';
+  recog.interimResults = true;
+  recog.maxAlternatives = 1;
+  recog.onstart = () => { listening = true; $('micBtn').classList.add('on'); $('micState').textContent = 'بسمعك… اتكلم دلوقتي'; };
+  recog.onresult = ev => {
+    let txt = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+    heardText = txt;
+    $('transcript').textContent = txt;
+    $('answerInput').value = txt;
+  };
+  recog.onend = () => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'دوس على المايك وتكلم'; };
+  recog.onerror = ev => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'المايك مش شغال (' + ev.error + ') — اكتب إجابتك.'; };
+  try { recog.start(); } catch (e) { alert('تعذر تشغيل المايك: ' + e.message); }
+}
+async function sendAnswer() {
+  const ans = ($('answerInput').value || '').trim();
+  if (!ans) { $('turnMsg').innerHTML = '<span class="err">اكتب أو انطق إجابتك الأول.</span>'; return; }
+  if (!sessionId) return;
+  $('btnSend').disabled = true;
+  $('turnMsg').textContent = 'مانو بيقيّم إجابتك…';
+  try {
+    const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans }) });
+    $('turnMsg').innerHTML = verdictAr(j.verdict) + ' — ' + j.score + '/10' + (j.feedback ? ' • ' + esc(j.feedback) : '') +
+      ((j.flags || []).length ? '<br><span class="err">⚠️ ' + esc(j.flags.map(f => f.note).join('، ')) + '</span>' : '');
+    if (j.explanation) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>الشرح:</b> ' + esc(j.explanation); }
+    else $('explainBox').classList.add('hide');
+    sayMano(j.reply || '');
+    if (j.nextAction === 'finish' && j.report) { showStudentReport(j.report); return; }
+    if (j.nextAction === 'followup' && j.followupQuestion) {
+      $('qText').textContent = 'سؤال متابعة: ' + j.followupQuestion;
+      $('qTopic').textContent = 'كمّل إجابتك — مانو عايز يسمع الجزء الناقص.';
+    } else if (j.question) {
+      qNum = j.questionNumber;
+      $('progBar').style.width = Math.round(((qNum - 1) / totalQ) * 100) + '%';
+      $('progText').textContent = 'السؤال ' + qNum + ' من ' + totalQ;
+      setQuestion(j.question);
+    }
+  } catch (e) { $('turnMsg').innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+  finally { $('btnSend').disabled = false; }
+}
+async function finishExam() {
+  if (!sessionId) return;
+  try {
+    const j = await api('/api/sessions/' + sessionId + '/finish', { method: 'POST', body: '{}' });
+    showStudentReport(j.report);
+  } catch (e) { alert('تعذر إنهاء الامتحان: ' + e.message); }
+}
+function showStudentReport(rep) {
+  $('stuExamBox').classList.add('hide');
+  $('stuReport').classList.remove('hide');
+  $('progBar').style.width = '100%';
+  $('stuReport').innerHTML = '<h2>🎉 تقريرك يا ' + esc(rep.studentName) + '</h2>' + reportHTML(rep) +
+    '<button class="btn-amber" onclick="location.reload()">امتحان جديد</button>';
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+loadConfig(); loadExams(); loadReports();
+</script>
+</body>
+</html>

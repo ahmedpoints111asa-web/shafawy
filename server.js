@@ -1,0 +1,445 @@
+// شفوي (Shafawy) — AI oral-exam agent, Nabras Tech 4th app.
+// Run: npm install && npm start      (PORT is respected)
+// Env:
+//   GEMINI_API_KEY    OPTIONAL: Google Gemini API key (free tier). When set, the
+//                     مانو examiner uses Gemini. When unset, the server still works
+//                     end-to-end with a clearly labeled local fallback evaluator
+//                     (keyword-overlap scoring + scripted follow-ups) — the demo
+//                     never crashes without a key.
+//   GEMINI_MODEL      Model name, default "gemini-2.5-flash". Swap models via
+//                     this env var only — no code change needed.
+//   DELAY_FLAG_SEC    Seconds of silence before an answer counts as a cheating
+//                     suspicion flag (default 25). Flag only — never auto-fail.
+//   SHAFAWY_DATA_DIR  Data directory (default ./data). Store: db.json.
+// Data: exams, sessions and reports are stored in $SHAFAWY_DATA_DIR/db.json
+//       (same simple pattern as Chatly's db.json). On free Render the disk is
+//       ephemeral, so data resets on restart/redeploy unless a persistent store
+//       is added later (same free MongoDB Atlas M0 option as Chatly).
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+
+const E = process.env;
+const PORT = Number(E.PORT || 3000);
+const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
+const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-2.5-flash';
+const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
+const DATA_DIR = E.SHAFAWY_DATA_DIR || path.join(__dirname, 'data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+const LLM_MODE = GEMINI_API_KEY ? 'gemini' : 'fallback';
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+
+/* ---------------- store (db.json, Chatly-style) ---------------- */
+const DEFAULT_DB = { exams: {}, sessions: {}, reports: {} };
+let DB = JSON.parse(JSON.stringify(DEFAULT_DB));
+function loadDB() {
+  try {
+    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const p = JSON.parse(raw);
+    if (p && typeof p === 'object') DB = Object.assign(JSON.parse(JSON.stringify(DEFAULT_DB)), p);
+  } catch (e) { /* first run */ }
+}
+function saveDB() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = DB_PATH + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(DB));
+    fs.renameSync(tmp, DB_PATH);
+  } catch (e) { console.error('db save failed', e.message); }
+}
+loadDB();
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const now = () => Date.now();
+
+/* ---------------- examiner system prompt ---------------- */
+let EXAMINER_PROMPT = '';
+try { EXAMINER_PROMPT = fs.readFileSync(path.join(__dirname, 'prompts', 'mano-examiner.md'), 'utf8'); }
+catch (e) { EXAMINER_PROMPT = 'You are مانو, a friendly Egyptian-Arabic oral examiner. Ask one question at a time, evaluate answers by meaning, and reply in JSON only.'; }
+
+/* ---------------- Gemini (free tier) via REST fetch ---------------- */
+async function geminiJSON(prompt, { timeoutMs = 30000 } = {}) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(GEMINI_MODEL) + ':generateContent?key=' + encodeURIComponent(GEMINI_API_KEY);
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+      }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error('Gemini HTTP ' + res.status);
+    const data = await res.json();
+    const text = (data.candidates && data.candidates[0] && data.candidates[0].content &&
+      data.candidates[0].content.parts || []).map(p => p.text || '').join('');
+    return parseJSONLoose(text);
+  } finally { clearTimeout(t); }
+}
+function parseJSONLoose(text) {
+  if (!text) throw new Error('empty LLM response');
+  let t = String(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  try { return JSON.parse(t); } catch (e) {
+    const m = t.match(/\{[\s\S]*\}/);
+    if (m) return JSON.parse(m[0]);
+    throw e;
+  }
+}
+
+/* ---------------- local fallback (no key — demo never breaks) ----------------
+   Keyword-overlap scoring against the model answer + scripted Egyptian-Arabic
+   follow-ups. Clearly labeled as "fallback" in every response/report. */
+const AR_STOP = new Set(('من في إلى على عن أن إن ما لا لم لن هو هي هم نحن أنا أنت هذا هذه ذلك التي الذي الذين كان كانت يكون تكون كما ثم أو و ف ب ل ك قد كل بعض غير بعد قبل عند بين مع دون حتى إذا لو'.split(' ')));
+/* Light Arabic normalization so Egyptian-dialect answers match the model
+   answer by meaning: "بيهضم"→"هضم"، "واللعاب"→"لعاب"، "بتقطع"→"تقطع".
+   Applied identically to both sides, so it can only help matching — which
+   fits the rule "grade by meaning, never require the book's exact wording". */
+function normWord(w) {
+  w = String(w).replace(/^[وفبلك]+/, '');   // واو/فاء العطف وحروف الجر
+  w = w.replace(/^ال/, '');                  // أداة التعريف
+  w = w.replace(/^(ي|ت|ن|ا)/, '');           // بادئة الفعل (يهضم←هضم)
+  w = w.replace(/(ة|ه|ات|ون|ين|ان|ها|هم|كم|نا)$/, ''); // لواحق شائعة
+  return w;
+}
+function tokens(s) {
+  return String(s || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
+    .map(w => normWord(w.trim())).filter(w => w.length > 1 && !AR_STOP.has(w));
+}
+function overlapScore(studentAnswer, modelAnswer) {
+  const a = new Set(tokens(modelAnswer));
+  const b = tokens(studentAnswer);
+  if (!a.size || !b.length) return 0;
+  const hit = b.filter(w => a.has(w)).length;
+  return Math.min(1, hit / Math.max(1, a.size * 0.6));
+}
+function fallbackEvaluate(q, studentAnswer) {
+  const r = overlapScore(studentAnswer, q.modelAnswer || '');
+  if (r >= 0.55) return { verdict: 'correct', score: 8 + Math.round(r * 2), feedback: 'إجابة صحيحة بالمعنى، برافو.', strengths: ['وصل المعنى الصحيح'], weaknesses: [] };
+  if (r >= 0.25) return { verdict: 'partial', score: 4 + Math.round(r * 4), feedback: 'إجابة ناقصة، قرّبت.', strengths: ['ذكر جزءاً من الإجابة'], weaknesses: ['ناقصه نقاط جوهرية من الإجابة'] };
+  return { verdict: 'wrong', score: Math.round(r * 6), feedback: 'الإجابة مش صح، خلّيني أسألك بطريقة تانية.', strengths: [], weaknesses: ['الإجابة بعيدة عن المطلوب'] };
+}
+const FOLLOWUP_LINES = [
+  'ممكن توضّح أكتر؟ إيه النقطة الأساسية اللي عايز أسمعها؟',
+  'قرّبت، كمّل — إيه كمان تقدر تقوله عن الموضوع ده؟',
+  'تمام، بس الإجابة ناقصة جزء مهم — فكّر تاني وقولّي.'
+];
+function fallbackQuestionsFromLesson(lesson, count) {
+  const sentences = String(lesson || '').split(/[.\n؛]+/).map(s => s.trim()).filter(s => s.length > 20).slice(0, count * 2);
+  const clip = s => { const t = String(s || '').slice(0, 110); const i = t.lastIndexOf(' '); return (i > 60 ? t.slice(0, i) : t).trim(); };
+  const qs = [];
+  const templates = [
+    s => ({ text: 'اشرح باختصار: ' + clip(s) + '؟', topic: 'شرح من الدرس' }),
+    s => ({ text: 'ما المقصود بـ: ' + clip(s) + '؟', topic: 'تعريف من الدرس' }),
+    s => ({ text: 'ليه بيحصل كده؟ ' + clip(s.replace(/^ثم\s+/, '')), topic: 'تفسير من الدرس' })
+  ];
+  for (let i = 0; i < count; i++) {
+    const s = sentences[i % Math.max(1, sentences.length)] || 'موضوع الدرس';
+    const t = templates[i % templates.length](s);
+    qs.push({ n: i + 1, text: t.text, modelAnswer: s, rubric: 'يذكر النقاط الجوهرية في: ' + s.slice(0, 80), topic: t.topic });
+  }
+  return qs;
+}
+
+/* ---------------- LLM: generate questions from lesson ---------------- */
+async function generateQuestions(lesson, count, difficulty) {
+  if (!GEMINI_API_KEY) {
+    return { questions: fallbackQuestionsFromLesson(lesson, count), llm: 'fallback' };
+  }
+  const prompt = EXAMINER_PROMPT + '\n\n---\nمهمتك الآن: توليد أسئلة امتحان شفوي من الدرس التالي.\n' +
+    'الدرس:\n' + lesson + '\n\nعدد الأسئلة المطلوب: ' + count +
+    '\nمستوى الصعوبة: ' + difficulty +
+    '\nأجب بكائن JSON فقط بالتنسيق المحدد في البرومبت (حقل questions).';
+  try {
+    const out = await geminiJSON(prompt);
+    const list = Array.isArray(out.questions) ? out.questions : [];
+    if (!list.length) throw new Error('no questions returned');
+    return {
+      questions: list.slice(0, count).map((q, i) => ({
+        n: i + 1,
+        text: String(q.text || '').trim(),
+        modelAnswer: String(q.modelAnswer || '').trim(),
+        rubric: String(q.rubric || '').trim(),
+        topic: String(q.topic || '').trim()
+      })).filter(q => q.text),
+      llm: 'gemini'
+    };
+  } catch (e) {
+    console.warn('Gemini question generation failed (' + e.message + ') — using fallback generator');
+    return { questions: fallbackQuestionsFromLesson(lesson, count), llm: 'fallback' };
+  }
+}
+
+/* ---------------- LLM: evaluate one exam turn ---------------- */
+async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, followupsUsed }) {
+  if (!GEMINI_API_KEY) {
+    const ev = fallbackEvaluate(q, studentAnswer);
+    const needFollowup = ev.verdict === 'partial' && followupsUsed < 2;
+    return Object.assign(ev, {
+      llm: 'fallback',
+      reply: needFollowup
+        ? 'قرّبت! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
+        : (ev.verdict === 'correct' ? 'برافو، إجابة ممتازة. نكمل للسؤال اللي بعده؟' : 'تمام، خلّيني أسألك السؤال اللي بعده.'),
+      nextAction: needFollowup ? 'followup' : 'next',
+      followupQuestion: needFollowup ? ('ممكن توضّح أكتر عن: ' + (q.topic || q.text)) : null,
+      explanation: mode === 'training' ? ('الإجابة الصحيحة باختصار: ' + (q.modelAnswer || '')) : undefined
+    });
+  }
+  const hist = (history || []).slice(-6).map(h => 'س: ' + h.q + '\nج: ' + h.a + ' (' + h.verdict + ')').join('\n');
+  const prompt = EXAMINER_PROMPT + '\n\n---\nسياق الامتحان:\nالدرس/المادة: ' + (q.topic || '') +
+    '\nمستوى الصعوبة: ' + difficulty + '\nوضع الامتحان: ' + (mode === 'training' ? 'تدريب (أضف حقل explanation)' : 'امتحان رسمي') +
+    '\nعدد أسئلة المتابعة المستخدمة لهذا السؤال حتى الآن: ' + followupsUsed + ' (الحد الأقصى 2)' +
+    '\n\nالسؤال الحالي: ' + q.text +
+    '\nالإجابة النموذجية: ' + (q.modelAnswer || '') +
+    '\nمعيار التصحيح: ' + (q.rubric || '') +
+    '\n\nإجابة الطالب: ' + studentAnswer +
+    '\n\nالأسئلة السابقة في هذا الامتحان:\n' + (hist || '(لا يوجد)') +
+    '\n\nقيّم الإجابة بالمعنى (لا يشترط نص الكتاب)، وردّ بكائن JSON فقط بالتنسيق المحدد.';
+  try {
+    const out = await geminiJSON(prompt);
+    if (!out || !out.verdict) throw new Error('bad evaluation response');
+    const verdict = ['correct', 'partial', 'wrong'].includes(out.verdict) ? out.verdict : 'partial';
+    let nextAction = out.nextAction === 'followup' && verdict === 'partial' && followupsUsed < 2 ? 'followup' : 'next';
+    return {
+      verdict, score: Math.max(0, Math.min(10, Number(out.score) || 0)),
+      feedback: String(out.feedback || ''), reply: String(out.reply || ''),
+      nextAction, followupQuestion: nextAction === 'followup' ? String(out.followupQuestion || '') : null,
+      strengths: Array.isArray(out.strengths) ? out.strengths : [],
+      weaknesses: Array.isArray(out.weaknesses) ? out.weaknesses : [],
+      explanation: mode === 'training' ? String(out.explanation || '') : undefined,
+      llm: 'gemini'
+    };
+  } catch (e) {
+    console.warn('Gemini evaluation failed (' + e.message + ') — using fallback evaluator for this turn');
+    const ev = fallbackEvaluate(q, studentAnswer);
+    const needFollowup = ev.verdict === 'partial' && followupsUsed < 2;
+    return Object.assign(ev, {
+      llm: 'fallback', nextAction: needFollowup ? 'followup' : 'next',
+      reply: needFollowup ? 'قرّبت! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
+        : (ev.verdict === 'correct' ? 'برافو، إجابة ممتازة. نكمل للسؤال اللي بعده؟' : 'تمام، خلّيني أسألك السؤال اللي بعده.'),
+      followupQuestion: needFollowup ? ('ممكن توضّح أكتر عن: ' + (q.topic || q.text)) : null,
+      explanation: mode === 'training' ? ('الإجابة الصحيحة باختصار: ' + (q.modelAnswer || '')) : undefined
+    });
+  }
+}
+
+/* ---------------- grading helpers ---------------- */
+function gradeOf(percent) {
+  if (percent >= 85) return 'ممتاز';
+  if (percent >= 70) return 'جيد جداً';
+  if (percent >= 55) return 'جيد';
+  if (percent >= 40) return 'مقبول';
+  return 'ضعيف';
+}
+function publicExam(ex, forStudent) {
+  const q = ex.questions.map(x => forStudent
+    ? { n: x.n, text: x.text, topic: x.topic }
+    : { n: x.n, text: x.text, topic: x.topic, modelAnswer: x.modelAnswer, rubric: x.rubric });
+  return { id: ex.id, title: ex.title, subject: ex.subject, difficulty: ex.difficulty, questionCount: ex.questions.length, questions: q, created: ex.created, llm: ex.llm };
+}
+function buildReport(sess) {
+  const ex = DB.exams[sess.examId] || {};
+  const results = sess.results || [];
+  const total = results.reduce((s, r) => s + (r.score || 0), 0);
+  const max = results.length * 10;
+  const percent = max ? Math.round((total / max) * 100) : 0;
+  const byTopic = {};
+  for (const r of results) {
+    const t = r.topic || 'عام';
+    byTopic[t] = byTopic[t] || { topic: t, got: 0, max: 0 };
+    byTopic[t].got += r.score || 0; byTopic[t].max += 10;
+  }
+  const topics = Object.values(byTopic).map(t => Object.assign(t, { percent: t.max ? Math.round((t.got / t.max) * 100) : 0 }));
+  const strengths = topics.filter(t => t.percent >= 70).map(t => t.topic);
+  const weaknesses = topics.filter(t => t.percent < 55).map(t => t.topic);
+  return {
+    sessionId: sess.id, examId: sess.examId, examTitle: ex.title || '', subject: ex.subject || '',
+    studentName: sess.studentName, mode: sess.mode, examiner: 'مانو', llm: sess.llm || LLM_MODE,
+    score: total, max, percent, grade: gradeOf(percent),
+    questionsAnswered: results.length, questionsTotal: (ex.questions || []).length,
+    results: results.map(r => ({ n: r.n, question: r.question, topic: r.topic, answer: r.answer, verdict: r.verdict, score: r.score, feedback: r.feedback, delaySec: r.delaySec, flags: r.flags || [] })),
+    strengths, weaknesses, topics,
+    flags: sess.flags || [],
+    durationSec: sess.finished ? Math.round((sess.finished - sess.started) / 1000) : null,
+    started: sess.started, finished: sess.finished || now()
+  };
+}
+
+/* ---------------- API ---------------- */
+app.get('/api/health', (req, res) => res.json({ ok: true, app: 'shafawy', llm: LLM_MODE, model: GEMINI_MODEL, delayFlagSec: DELAY_FLAG_SEC }));
+app.get('/api/config', (req, res) => res.json({ llm: LLM_MODE, model: GEMINI_MODEL, delayFlagSec: DELAY_FLAG_SEC, examiner: 'مانو' }));
+
+// Create an exam: from lesson text (LLM generates questions) OR manual questions.
+app.post('/api/exams', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const title = String(b.title || '').trim().slice(0, 120) || 'امتحان شفوي';
+    const subject = String(b.subject || '').trim().slice(0, 120);
+    const difficulty = ['سهل', 'متوسط', 'صعب'].includes(b.difficulty) ? b.difficulty : 'متوسط';
+    const count = Math.max(1, Math.min(20, Number(b.questionCount) || 5));
+    let questions = [], llm = LLM_MODE;
+    if (Array.isArray(b.questions) && b.questions.length) {
+      questions = b.questions.slice(0, count).map((q, i) => ({
+        n: i + 1, text: String(q.text || '').trim(),
+        modelAnswer: String(q.modelAnswer || '').trim(),
+        rubric: String(q.rubric || '').trim(), topic: String(q.topic || '').trim()
+      })).filter(q => q.text);
+      if (!questions.length) return res.status(400).json({ error: 'اكتب سؤالاً واحداً على الأقل.' });
+    } else if (String(b.lessonText || '').trim().length >= 20) {
+      const gen = await generateQuestions(String(b.lessonText), count, difficulty);
+      questions = gen.questions; llm = gen.llm;
+      if (!questions.length) return res.status(400).json({ error: 'لم نستطع توليد أسئلة من الدرس. جرّب نصاً أطول.' });
+    } else {
+      return res.status(400).json({ error: 'ارفع نص الدرس أو اكتب الأسئلة يدوياً.' });
+    }
+    const ex = { id: rid(), title, subject, lesson: String(b.lessonText || '').slice(0, 20000), difficulty, questions, created: now(), llm };
+    DB.exams[ex.id] = ex; saveDB();
+    return res.json({ ok: true, exam: publicExam(ex, false) });
+  } catch (e) { return res.status(500).json({ error: 'Server error: ' + e.message }); }
+});
+
+app.get('/api/exams', (req, res) => {
+  const list = Object.values(DB.exams).sort((a, b) => b.created - a.created).map(ex => publicExam(ex, false));
+  res.json({ exams: list });
+});
+app.get('/api/exams/:id', (req, res) => {
+  const ex = DB.exams[req.params.id];
+  if (!ex) return res.status(404).json({ error: 'الامتحان غير موجود.' });
+  const forStudent = req.query.view === 'student';
+  res.json({ exam: publicExam(ex, forStudent) });
+});
+
+// Start an exam session (exam mode or training mode).
+app.post('/api/sessions', (req, res) => {
+  const b = req.body || {};
+  const ex = DB.exams[String(b.examId || '')];
+  if (!ex) return res.status(404).json({ error: 'الامتحان غير موجود.' });
+  if (!ex.questions.length) return res.status(400).json({ error: 'الامتحان بلا أسئلة.' });
+  const mode = b.mode === 'training' ? 'training' : 'exam';
+  const sess = {
+    id: rid(), examId: ex.id, studentName: String(b.studentName || 'طالب').slice(0, 60),
+    mode, state: 'active', currentIndex: 0, followupsUsed: 0, awaitingFollowup: false,
+    results: [], flags: [], llm: LLM_MODE, started: now(), lastQuestionAt: now(), finished: null
+  };
+  DB.sessions[sess.id] = sess; saveDB();
+  const q = ex.questions[0];
+  return res.json({
+    ok: true, sessionId: sess.id, mode,
+    greeting: 'أنا مانو، همتحنك شفوي في درس ' + (ex.title || ex.subject || '') + '، جاهز؟',
+    question: { n: q.n, text: q.text, topic: q.topic },
+    questionNumber: 1, totalQuestions: ex.questions.length, llm: LLM_MODE
+  });
+});
+
+// Answer one turn: evaluate, reply, advance (or follow-up), or finish.
+app.post('/api/sessions/:id/answer', async (req, res) => {
+  try {
+    const sess = DB.sessions[req.params.id];
+    if (!sess) return res.status(404).json({ error: 'الجلسة غير موجودة.' });
+    if (sess.state !== 'active') return res.status(400).json({ error: 'الجلسة منتهية. اطلب التقرير.' });
+    const ex = DB.exams[sess.examId];
+    if (!ex) return res.status(404).json({ error: 'الامتحان غير موجود.' });
+    const b = req.body || {};
+    const answer = String(b.answer || '').trim();
+    if (!answer) return res.status(400).json({ error: 'اكتب أو انطق إجابتك أولاً.' });
+    const q = ex.questions[sess.currentIndex];
+    if (!q) return res.status(400).json({ error: 'لا يوجد سؤال حالي.' });
+
+    // Anti-cheat: server-measured delay between question and answer start.
+    const delaySec = Math.round((now() - (sess.lastQuestionAt || sess.started)) / 1000);
+    const flags = [];
+    if (delaySec > DELAY_FLAG_SEC) flags.push({ type: 'delay', seconds: delaySec, question: q.n, note: 'تأخر الطالب ' + delaySec + ' ثانية قبل الإجابة على السؤال ' + q.n });
+    if (b.backgroundVoice) flags.push({ type: 'background-voice', question: q.n, note: 'تم رصد صوت آخر في الخلفية أثناء الإجابة' });
+    if (flags.length) sess.flags.push(...flags);
+
+    const history = sess.results.map(r => ({ q: r.question, a: r.answer, verdict: r.verdict }));
+    const ev = await evaluateTurn({ q, studentAnswer: answer, history, difficulty: ex.difficulty, mode: sess.mode, followupsUsed: sess.followupsUsed });
+    const result = { n: q.n, question: q.text, topic: q.topic, answer, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, flags, explanation: ev.explanation || undefined };
+    // A follow-up answer completes the SAME question: update its result
+    // (keep the better score) instead of adding a second row for it.
+    if (sess.awaitingFollowup && sess.results.length && sess.results[sess.results.length - 1].n === q.n) {
+      const prev = sess.results[sess.results.length - 1];
+      sess.results[sess.results.length - 1] = Object.assign({}, prev, {
+        answer: prev.answer + ' | متابعة: ' + answer,
+        verdict: ev.verdict, score: Math.max(prev.score || 0, ev.score || 0),
+        feedback: ev.feedback, delaySec: prev.delaySec,
+        flags: (prev.flags || []).concat(flags),
+        explanation: ev.explanation || prev.explanation
+      });
+    } else {
+      sess.results.push(result);
+    }
+    sess.awaitingFollowup = false;
+    if (ev.llm) sess.llm = ev.llm;
+
+    if (ev.nextAction === 'followup' && ev.followupQuestion) {
+      sess.followupsUsed += 1;
+      sess.awaitingFollowup = true;
+      sess.lastQuestionAt = now();
+      saveDB();
+      return res.json({
+        ok: true, verdict: ev.verdict, score: ev.score, feedback: ev.feedback,
+        reply: ev.reply, explanation: ev.explanation || undefined,
+        nextAction: 'followup', followupQuestion: ev.followupQuestion,
+        questionNumber: sess.currentIndex + 1, totalQuestions: ex.questions.length,
+        flags, llm: ev.llm
+      });
+    }
+    // Move to next question (or finish).
+    sess.currentIndex += 1; sess.followupsUsed = 0;
+    if (sess.currentIndex >= ex.questions.length) {
+      sess.state = 'finished'; sess.finished = now();
+      const report = buildReport(sess);
+      DB.reports[sess.id] = report; saveDB();
+      return res.json({
+        ok: true, verdict: ev.verdict, score: ev.score, feedback: ev.feedback,
+        reply: (ev.reply || '') + ' خلصنا الامتحان، تقريرك جاهز.',
+        explanation: ev.explanation || undefined,
+        nextAction: 'finish', flags, report, llm: ev.llm
+      });
+    }
+    const nq = ex.questions[sess.currentIndex];
+    sess.lastQuestionAt = now();
+    saveDB();
+    return res.json({
+      ok: true, verdict: ev.verdict, score: ev.score, feedback: ev.feedback,
+      reply: ev.reply, explanation: ev.explanation || undefined,
+      nextAction: 'next', question: { n: nq.n, text: nq.text, topic: nq.topic },
+      questionNumber: sess.currentIndex + 1, totalQuestions: ex.questions.length,
+      flags, llm: ev.llm
+    });
+  } catch (e) { return res.status(500).json({ error: 'Server error: ' + e.message }); }
+});
+
+app.post('/api/sessions/:id/finish', (req, res) => {
+  const sess = DB.sessions[req.params.id];
+  if (!sess) return res.status(404).json({ error: 'الجلسة غير موجودة.' });
+  if (sess.state !== 'finished') { sess.state = 'finished'; sess.finished = now(); }
+  const report = buildReport(sess);
+  DB.reports[sess.id] = report; saveDB();
+  res.json({ ok: true, report });
+});
+app.get('/api/sessions/:id/report', (req, res) => {
+  const rep = DB.reports[req.params.id] || (DB.sessions[req.params.id] ? buildReport(DB.sessions[req.params.id]) : null);
+  if (!rep) return res.status(404).json({ error: 'التقرير غير موجود.' });
+  res.json({ report: rep });
+});
+app.get('/api/reports', (req, res) => {
+  const list = Object.values(DB.reports).sort((a, b) => (b.finished || 0) - (a.finished || 0));
+  res.json({ reports: list });
+});
+
+/* ---------------- frontend ---------------- */
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+
+app.listen(PORT, () => {
+  console.log('شفوي (Shafawy) listening on port ' + PORT);
+  console.log('Shafawy LLM: ' + LLM_MODE + (LLM_MODE === 'gemini' ? ' (model ' + GEMINI_MODEL + ')' : ' — local fallback evaluator (set GEMINI_API_KEY for the strongest free model)'));
+  console.log('Shafawy store: db.json (' + DB_PATH + ')');
+  console.log('Shafawy anti-cheat: delay flag after ' + DELAY_FLAG_SEC + 's (flag only, never auto-fail)');
+});
