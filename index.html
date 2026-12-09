@@ -182,7 +182,17 @@
   .upload-box input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
   #fileInfo{margin:8px 2px 0}
   .timer{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:var(--gold2);border:1px solid rgba(240,178,62,.35);background:#0c1514;border-radius:var(--r-full);padding:6px 15px;font-variant-numeric:tabular-nums;box-shadow:0 0 0 3px rgba(240,178,62,.08)}
-  #btnSend{width:100%;padding:14px 22px}
+  #btnSend{padding:14px 22px}
+  /* camera gaze monitoring */
+  .cam-box{border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;margin-top:14px;background:rgba(255,255,255,.02)}
+  .cam-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .cam-preview{width:160px;height:120px;border-radius:12px;object-fit:cover;background:#000;transform:scaleX(-1);border:1px solid var(--line2);flex:none}
+  .cam-info{flex:1;min-width:180px}
+  .gaze-pill{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;border:1px solid var(--line);border-radius:var(--r-full);padding:5px 12px;color:var(--ink-2);background:rgba(255,255,255,.03);margin-top:8px}
+  .gaze-pill.ok{color:#4ade80;border-color:rgba(74,222,128,.4);background:var(--green-soft)}
+  .gaze-pill.away{color:#fbbf24;border-color:rgba(251,191,36,.45);background:var(--amber-soft)}
+  .gaze-pill.noface{color:#f87171;border-color:rgba(248,113,113,.4);background:var(--red-soft)}
+  .origin-list{margin:6px 0;padding-inline-start:20px;color:var(--mut);font-size:14px;line-height:1.8}
   .footer{text-align:center;color:var(--mut);font-size:13px;margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
   .footer b{color:var(--gold2)}
   @media(min-width:900px){
@@ -201,6 +211,7 @@
     .tabs{width:100%}
     .tab{flex:1;justify-content:center;padding:10px 12px}
     .mic{width:64px;height:64px;font-size:27px}
+    .cam-preview{width:100%;height:150px}
     .exam-item .btn-sm{flex:1;justify-content:center}
     .rep-head{align-items:flex-start;flex-direction:column}
     .hero::before{width:160px;height:160px;inset-inline-end:-50px;top:-50px}
@@ -245,7 +256,7 @@
       <span class="hero-badge">🎙️ امتحان شفوي بالذكاء الاصطناعي</span>
       <h1>امتحن طلابك بالصوت — <span class="gold-text">مع مانو</span></h1>
       <p>ارفع نص الدرس، ومانو يجهّز الأسئلة منه ويمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى مش بالحفظ، ويسجّل علامات الغش ويطلع التقرير فوراً.</p>
-      <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>📊 تقرير فوري لكل طالب</span></div>
+      <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>👁️ مراقبة النظر بالكاميرا</span><span>📊 تقرير فوري لكل طالب</span></div>
     </div>
 
     <div class="stats" id="statsRow">
@@ -302,7 +313,7 @@
   <section id="view-student" class="hide">
     <div class="card" id="stuStart">
       <h2>ابدأ امتحانك الشفوي</h2>
-      <p>مانو هيسألك صوت، وانت تجاوب صوت. جاوب بفهمك وبأسلوبك — مش لازم نفس كلام الكتاب. ولو اتأخرت كتير في الإجابة هيتسجل ده كملاحظة للمعلم.</p>
+      <p>مانو هيسألك صوت، وانت تجاوب صوت أو كتابة. جاوب بفهمك وبأسلوبك — مش لازم نفس كلام الكتاب. ولو اتأخرت كتير في الإجابة أو بصيت بعيد عن الشاشة هيتسجل ده كملاحظة للمعلم.</p>
       <label>اسمك</label>
       <input id="stuName" placeholder="مثال: أحمد">
       <label>اختار الامتحان</label>
@@ -314,7 +325,7 @@
       </select>
       <div style="margin-top:14px"><button class="btn-green" onclick="startExam()">🎙️ ابدأ الامتحان مع مانو</button></div>
       <p id="stuMsg"></p>
-      <p class="note">الامتحان بالصوت بس — المايك بيشتغل في كروم وأندرويد (Web Speech API). اتأكد إن المايك شغال قبل ما تبدأ.</p>
+      <p class="note">جاوب بالصوت (المايك بيشتغل في كروم وأندرويد) أو اكتب إجابتك. الكاميرا اختيارية — لو شغّلتها، مانو بيتابع بس انت باصص للشاشة ولا لأ، والفيديو مش بيترفع خالص.</p>
     </div>
 
     <div class="card hide" id="stuExamBox">
@@ -328,6 +339,17 @@
         </div>
       </div>
       <div class="timer-row"><span class="timer" id="examTimer">⏱️ 00:00</span><small class="note">الوقت المنقضي في الامتحان</small></div>
+      <div class="cam-box" id="camBox">
+        <div class="cam-row">
+          <video id="camVideo" class="cam-preview hide" autoplay muted playsinline></video>
+          <div class="cam-info">
+            <button class="btn-ghost btn-sm" id="camBtn" onclick="toggleCamera()">📷 شغّل الكاميرا</button>
+            <div><span class="gaze-pill" id="gazeState">👁️ الكاميرا متوقفة</span></div>
+            <p class="note" id="camNote" style="margin-top:8px">الكاميرا اختيارية — بتابع بس انت باصص للشاشة ولا لأ. الفيديو مش بيترفع خالص، وكل المعالجة على جهازك.</p>
+            <p class="note" id="gazeCount"></p>
+          </div>
+        </div>
+      </div>
       <div style="margin-top:14px">
         <h3 id="qText"></h3>
         <p class="note" id="qTopic"></p>
@@ -336,12 +358,13 @@
         <button class="mic" id="micBtn" onclick="toggleMic()" title="تحدث">🎤</button>
         <div>
           <b id="micState">دوس على المايك وتكلم</b>
-          <div class="note">اللي تقوله هيظهر فوق — وبعدها دوس "ابعت اللي قولته"</div>
+          <div class="note">اتكلم بالمايك أو اكتب إجابتك تحت — وبعدها دوس "ابعت الإجابة"</div>
         </div>
       </div>
       <div class="transcript" id="transcript">إجابتك هتظهر هنا…</div>
-      <div style="margin-top:10px">
-        <button class="btn-amber" id="btnSend" onclick="sendAnswer()">➤ ابعت اللي قولته</button>
+      <div class="row" style="margin-top:10px">
+        <input id="answerInput" placeholder="اكتب إجابتك هنا…">
+        <button class="btn-amber" id="btnSend" onclick="sendAnswer()">➤ ابعت الإجابة</button>
       </div>
       <div class="row" style="margin-top:10px">
         <button class="btn-ghost" onclick="finishExam()">🏁 إنهاء الامتحان وعرض التقرير</button>
@@ -374,7 +397,7 @@ function showView(v) {
   $('tabTeacher').classList.toggle('on', v === 'teacher');
   $('tabStudent').classList.toggle('on', v === 'student');
   if (v === 'student') loadStudentExams();
-  if (v === 'teacher') { loadExams(); loadReports(); }
+  if (v === 'teacher') { stopCamera(); loadExams(); loadReports(); }
 }
 async function loadConfig() {
   try {
@@ -560,6 +583,20 @@ function printReport(id) {
   el.classList.add('print-target');
   setTimeout(() => window.print(), 50);
 }
+function originHTML(o) {
+  if (!o) return '';
+  const map = {
+    student: { cls: 'correct', label: '✅ من الطالب' },
+    suspicious: { cls: 'partial', label: '🟡 مشكوك فيها' },
+    'ai-likely': { cls: 'wrong', label: '🔴 يُرجَّح أنها من ذكاء اصطناعي' },
+    unknown: { cls: '', label: '⚪ غير معروف' }
+  };
+  const m = map[o.verdict] || map.unknown;
+  return '<div class="topic-sec"><div class="note" style="font-weight:700;color:var(--gold2)">🔍 فحص مصدر الإجابات</div>' +
+    '<div style="margin-top:6px"><span class="v ' + m.cls + '">' + m.label + '</span></div>' +
+    (o.reason ? '<p style="margin-top:6px">' + esc(o.reason) + '</p>' : '') +
+    ((o.evidence || []).length ? '<ul class="origin-list">' + o.evidence.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul>' : '') + '</div>';
+}
 function reportHTML(rep) {
   const flags = (rep.flags || []).map(f => '<div class="flag">⚠️ اشتباه بالغش: ' + esc(f.note || f.type) + '</div>').join('');
   const rows = (rep.results || []).map(r =>
@@ -585,7 +622,7 @@ function reportHTML(rep) {
     '<p>الدرجة: ' + rep.score + ' من ' + rep.max + (rep.durationSec != null ? ' • المدة: ' + Math.round(rep.durationSec / 60) + ' دقيقة' : '') + '</p>' +
     (rep.strengths && rep.strengths.length ? '<p>💪 نقاط قوة: ' + esc(rep.strengths.join('، ')) + '</p>' : '') +
     (rep.weaknesses && rep.weaknesses.length ? '<p>🎯 يحتاج مراجعة: ' + esc(rep.weaknesses.join('، ')) + '</p>' : '') +
-    topicBars + flags + rows + '</div>';
+    topicBars + originHTML(rep.originCheck) + flags + rows + '</div>';
 }
 function verdictAr(v) { return v === 'correct' ? '✅ صحيحة' : v === 'partial' ? '🟡 جزئية' : '❌ خاطئة'; }
 
@@ -631,6 +668,8 @@ function setQuestion(q) {
   $('qText').textContent = 'س' + q.n + ': ' + q.text;
   $('qTopic').textContent = q.topic ? ('الموضوع: ' + q.topic) : '';
   heardText = ''; $('transcript').textContent = 'إجابتك هتظهر هنا…';
+  $('answerInput').value = '';
+  resetWriteTrack();
   questionShownAt = Date.now();
 }
 function sayMano(text) {
@@ -648,6 +687,264 @@ function sayMano(text) {
     speechSynthesis.speak(u);
   } catch (e) { /* voice is best-effort; text is always shown */ }
 }
+/* ---------- camera gaze monitoring (on-device only) ----------
+   The camera is opt-in and the video NEVER leaves the student's device.
+   MediaPipe Face Landmarker runs in the browser; only small totals
+   (look-away count/seconds, face-missing count) are sent to the server
+   as suspicion flags — the same flags mechanism as the delay flag. */
+const MP_VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+const MP_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const MP_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const GAZE_FPS_MS = 200; // ~5 fps on a downscaled frame, to avoid lag
+const GAZE_AWAY_MIN_MS = 2000; // a look-away must last this long to count
+const GAZE_NOFACE_MIN_MS = 3000; // a missing face must last this long to count
+let camStream = null, camOn = false, camStarting = false, gazeUnavailable = false;
+let faceLandmarker = null, gazeTimer = null, lastVideoTime = -1;
+let gazeTracker = null;
+function createGazeTracker() {
+  const t = {
+    state: 'off', since: 0, events: [],
+    lookAwayCount: 0, lookAwaySeconds: 0, faceMissingCount: 0,
+    update(newState, nowMs) {
+      const prev = this.state;
+      if (prev === newState) return [];
+      const durMs = nowMs - this.since;
+      const dur = durMs / 1000;
+      const done = [];
+      if (prev !== 'off' && prev !== 'center') {
+        if ((prev === 'left' || prev === 'right' || prev === 'up' || prev === 'down') && durMs >= GAZE_AWAY_MIN_MS) {
+          done.push({ type: 'away', dir: prev, seconds: Math.round(dur) });
+          this.lookAwayCount += 1; this.lookAwaySeconds += Math.round(dur);
+        } else if (prev === 'noface' && durMs >= GAZE_NOFACE_MIN_MS) {
+          done.push({ type: 'noface', seconds: Math.round(dur) });
+          this.faceMissingCount += 1;
+        }
+      }
+      this.events.push(...done);
+      this.state = newState; this.since = nowMs;
+      return done;
+    },
+    finish(nowMs) { return this.update('off', nowMs); },
+    summary() { return { lookAwayCount: this.lookAwayCount, lookAwaySeconds: this.lookAwaySeconds, faceMissingCount: this.faceMissingCount }; },
+    reset() { this.state = 'off'; this.since = 0; this.events = []; this.lookAwayCount = 0; this.lookAwaySeconds = 0; this.faceMissingCount = 0; }
+  };
+  return t;
+}
+/* Landmark indices (MediaPipe 478-point face mesh): 1 nose tip, 13 upper lip,
+   33 left-eye outer corner, 133 left-eye inner corner, 263 right-eye outer
+   corner, 362 right-eye inner corner, 468 left iris, 473 right iris.
+   Returns a rough direction only — 'center' | 'left' | 'right' | 'up' |
+   'down' | 'noface'. Thresholds are deliberately loose: only clear,
+   sustained deviations count (the tracker adds the 2s/3s rule on top). */
+function classifyGaze(lm) {
+  if (!lm || !lm.length || !lm[1] || !lm[33] || !lm[263]) return 'noface';
+  const nose = lm[1], le = lm[33], re = lm[263];
+  const faceW = Math.abs(re.x - le.x);
+  if (!faceW || faceW < 0.02) return 'noface';
+  const midX = (le.x + re.x) / 2;
+  const yaw = (nose.x - midX) / faceW; // +: head turned toward the student's left (raw camera coords)
+  // Iris position inside each eye, normalized so 1 = toward the student's
+  // left: for both eyes the iris moves toward the image-right corner of the
+  // eye when the student looks left. Left eye: image-left corner is the
+  // inner corner (133), image-right is the outer corner (33). Right eye:
+  // image-left is the outer corner (263), image-right is the inner (362).
+  function eyeGaze(leftCorner, rightCorner, iris) {
+    if (!leftCorner || !rightCorner || !iris) return null;
+    const d = rightCorner.x - leftCorner.x;
+    if (Math.abs(d) < 1e-4) return null;
+    return (iris.x - leftCorner.x) / d;
+  }
+  const rL = eyeGaze(lm[133], lm[33], lm[468]);
+  const rR = eyeGaze(lm[263], lm[362], lm[473]);
+  const ratios = [rL, rR].filter(v => v != null);
+  const irisSide = ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 0.5;
+  // Pitch: nose height between the eye line and the mouth (0.5 = level).
+  const eyeY = (le.y + re.y) / 2;
+  const mouthY = lm[13] ? lm[13].y : eyeY + 0.2;
+  const span = mouthY - eyeY;
+  const pitch = span > 1e-4 ? (nose.y - eyeY) / span : 0.5;
+  if (yaw > 0.15 || irisSide > 0.72) return 'left';
+  if (yaw < -0.15 || irisSide < 0.28) return 'right';
+  if (pitch > 0.78) return 'down';
+  if (pitch < 0.22) return 'up';
+  return 'center';
+}
+function setGazeUI(cls, text) {
+  const pill = $('gazeState');
+  if (!pill) return;
+  pill.className = 'gaze-pill' + (cls ? ' ' + cls : '');
+  pill.textContent = text;
+}
+function updateGazeUI(state) {
+  const map = {
+    center: ['ok', '👁️ بيبص في النص'],
+    left: ['away', '👁️ بيبص شمال'],
+    right: ['away', '👁️ بيبص يمين'],
+    up: ['away', '👁️ بيبص لفوق'],
+    down: ['away', '👁️ بيبص لتحت'],
+    noface: ['noface', '📷 وشه مش باين']
+  };
+  const m = map[state] || map.center;
+  setGazeUI(m[0], m[1]);
+  const c = gazeTracker ? gazeTracker.lookAwayCount : 0;
+  const f = gazeTracker ? gazeTracker.faceMissingCount : 0;
+  $('gazeCount').textContent = (c || f)
+    ? 'مرات البص بعيد: ' + c + (gazeTracker.lookAwaySeconds ? ' (' + gazeTracker.lookAwaySeconds + ' ثانية)' : '') + ' • الوجه اختفى: ' + f + ' مرة'
+    : '';
+}
+function camUnavailable(msg) {
+  gazeUnavailable = true;
+  $('camNote').textContent = msg;
+  setGazeUI('', '👁️ المراقبة متوقفة');
+  $('camBtn').disabled = true;
+}
+function stopCameraTracks() {
+  if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
+}
+function stopCamera() {
+  if (gazeTimer) { clearInterval(gazeTimer); gazeTimer = null; }
+  stopCameraTracks();
+  if (faceLandmarker) { try { faceLandmarker.close(); } catch (e) {} faceLandmarker = null; }
+  camOn = false;
+  const v = $('camVideo');
+  if (v) { v.classList.add('hide'); v.srcObject = null; }
+  const b = $('camBtn');
+  if (b) { b.textContent = '📷 شغّل الكاميرا'; b.disabled = false; }
+  setGazeUI('', '👁️ الكاميرا متوقفة');
+}
+async function createLandmarker(vision) {
+  const fileset = await vision.FilesetResolver.forVisionTasks(MP_WASM_URL);
+  const opts = delegate => ({
+    baseOptions: { modelAssetPath: MP_MODEL_URL, delegate },
+    runningMode: 'VIDEO', numFaces: 1,
+    minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  try { return await vision.FaceLandmarker.createFromOptions(fileset, opts('GPU')); }
+  catch (e) { return await vision.FaceLandmarker.createFromOptions(fileset, opts('CPU')); }
+}
+async function startCamera() {
+  if (camOn || camStarting || gazeUnavailable) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camUnavailable('الكاميرا مش مدعومة على المتصفح ده — المراقبة البصرية متوقفة.');
+    return;
+  }
+  camStarting = true;
+  setGazeUI('', '⏳ جارٍ تشغيل الكاميرا…');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' }, audio: false });
+  } catch (e) {
+    camStarting = false;
+    camUnavailable('الكاميرا مش شغالة — المراقبة البصرية متوقفة. (اتأكد إنك سمحت للكاميرا من أيقونة القفل جنب العنوان)');
+    return;
+  }
+  const video = $('camVideo');
+  video.srcObject = camStream;
+  video.classList.remove('hide');
+  try { await video.play(); } catch (e) {}
+  try {
+    const vision = await import(MP_VISION_URL); // lazy ESM load, only when the camera starts
+    faceLandmarker = await createLandmarker(vision);
+  } catch (e) {
+    stopCameraTracks();
+    camStarting = false;
+    camUnavailable('تعذر تشغيل كشف الوجه — المراقبة البصرية متوقفة، والامتحان هيكمل عادي.');
+    return;
+  }
+  camStarting = false; camOn = true;
+  gazeTracker = createGazeTracker();
+  gazeTracker.state = 'center'; gazeTracker.since = Date.now();
+  $('camBtn').textContent = '⏹️ إيقاف الكاميرا';
+  setGazeUI('ok', '👁️ بيبص في النص');
+  lastVideoTime = -1;
+  gazeTimer = setInterval(detectGazeFrame, GAZE_FPS_MS);
+}
+function detectGazeFrame() {
+  if (!camOn || !faceLandmarker) return;
+  const video = $('camVideo');
+  if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+  if (video.currentTime === lastVideoTime) return; // no new frame yet
+  lastVideoTime = video.currentTime;
+  let res = null;
+  try { res = faceLandmarker.detectForVideo(video, performance.now()); } catch (e) { return; }
+  const lm = res && res.faceLandmarks && res.faceLandmarks[0];
+  const state = classifyGaze(lm || null);
+  gazeTracker.update(state, Date.now());
+  updateGazeUI(state);
+}
+function toggleCamera() {
+  if (camOn) { stopCamera(); return; }
+  startCamera();
+}
+/* Current gaze totals for the server (null when the camera never ran or
+   nothing was recorded — then no gaze flags appear in the report). */
+function gazeSummary() {
+  if (!gazeTracker) return null;
+  if (camOn) gazeTracker.finish(Date.now());
+  const s = gazeTracker.summary();
+  return (s.lookAwayCount || s.faceMissingCount) ? s : null;
+}
+
+/* ---------- writing-behavior check (suspicion flags only, never proof) ----------
+   Paste of ≥20 chars and hand-typing faster than ~400 chars/min are recorded
+   as suspicion flags. Normal gradual typing is never flagged. */
+const PASTE_MIN_CHARS = 20;
+const TYPING_CPM_LIMIT = 400;
+const TYPING_MIN_CHARS = 15;
+const TYPING_MIN_SPAN_MS = 3000;
+function createWriteTracker() {
+  const t = {
+    firstKeyAt: 0, lastKeyAt: 0, handChars: 0, pasted: [], lastValue: '', keyDown: false, pasteAt: 0,
+    onKeydown(ev) {
+      if (ev.key && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) {
+        const now = Date.now();
+        if (!this.firstKeyAt) this.firstKeyAt = now;
+        this.lastKeyAt = now;
+        this.keyDown = true;
+      }
+    },
+    onInput(ev) {
+      const v = (ev.target && ev.target.value) || '';
+      const added = v.length - this.lastValue.length;
+      const now = Date.now();
+      const fromPaste = (now - this.pasteAt) <= 500;
+      if (!fromPaste) {
+        if (added >= PASTE_MIN_CHARS && !this.keyDown) {
+          this.pasted.push({ type: 'paste', chars: added, note: '✂️ لصق ' + added + ' حرف دفعة واحدة' });
+        } else if (added > 0 && this.keyDown) {
+          this.handChars += added;
+        }
+      }
+      this.keyDown = false;
+      this.lastValue = v;
+    },
+    onPaste(ev) {
+      let text = '';
+      try { text = ((ev.clipboardData || window.clipboardData).getData('text')) || ''; } catch (e) {}
+      this.pasteAt = Date.now();
+      if (text.length >= PASTE_MIN_CHARS) {
+        this.pasted.push({ type: 'paste', chars: text.length, note: '✂️ لصق ' + text.length + ' حرف دفعة واحدة' });
+      }
+    },
+    collect() {
+      const flags = this.pasted.slice();
+      const spanMs = (this.lastKeyAt || 0) - (this.firstKeyAt || 0);
+      if (this.handChars >= TYPING_MIN_CHARS && spanMs >= TYPING_MIN_SPAN_MS) {
+        const cpm = Math.round(this.handChars / (spanMs / 60000));
+        if (cpm > TYPING_CPM_LIMIT) flags.push({ type: 'typing-speed', cpm, note: '⌨️ كتابة سريعة بشكل مريب (' + cpm + ' حرف/دقيقة)' });
+      }
+      this.reset();
+      return flags;
+    },
+    reset() { this.firstKeyAt = 0; this.lastKeyAt = 0; this.handChars = 0; this.pasted = []; this.lastValue = ''; this.keyDown = false; this.pasteAt = 0; }
+  };
+  return t;
+}
+let writeTrack = createWriteTracker();
+function resetWriteTrack() { writeTrack = createWriteTracker(); }
+function collectWritingFlags() { return writeTrack ? writeTrack.collect() : []; }
+$('answerInput').addEventListener('keydown', ev => writeTrack.onKeydown(ev));
+$('answerInput').addEventListener('input', ev => writeTrack.onInput(ev));
+$('answerInput').addEventListener('paste', ev => writeTrack.onPaste(ev));
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('المتصفح ده مش بيدعم التعرّف على الصوت — اكتب إجابتك في الخانة.'); return; }
@@ -662,20 +959,26 @@ function toggleMic() {
     for (let i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
     heardText = txt;
     $('transcript').textContent = txt;
+    $('answerInput').value = txt;
   };
   recog.onend = () => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'دوس على المايك وتكلم'; };
   recog.onerror = ev => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'المايك مش شغال (' + ev.error + ') — اكتب إجابتك.'; };
   try { recog.start(); } catch (e) { alert('تعذر تشغيل المايك: ' + e.message); }
 }
 async function sendAnswer() {
-  const ans = (heardText || '').trim();
-  if (!ans) { $('turnMsg').innerHTML = '<span class="err">انطق إجابتك الأول بالمايك.</span>'; return; }
+  const typedVal = ($('answerInput').value || '').trim();
+  const spokenVal = (heardText || '').trim();
+  const manuallyWritten = writeTrack.handChars > 0 || writeTrack.pasted.length > 0;
+  const ans = typedVal || spokenVal;
+  const modality = manuallyWritten ? 'written' : (spokenVal ? 'voice' : (typedVal ? 'written' : 'voice'));
+  if (!ans) { $('turnMsg').innerHTML = '<span class="err">اكتب أو انطق إجابتك الأول.</span>'; return; }
   if (!sessionId) return;
+  const writingFlags = modality === 'written' ? collectWritingFlags() : [];
   $('btnSend').disabled = true;
   $('turnMsg').textContent = 'مانو بيقيّم إجابتك…';
   const delaySec = questionShownAt ? Math.round((Date.now() - questionShownAt) / 1000) : undefined;
   try {
-    const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans, delaySec }) });
+    const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans, delaySec, modality, gaze: gazeSummary(), writingFlags }) });
     $('turnMsg').innerHTML = verdictAr(j.verdict) + ' — ' + j.score + '/10' + (j.feedback ? ' • ' + esc(j.feedback) : '') +
       ((j.flags || []).length ? '<br><span class="err">⚠️ ' + esc(j.flags.map(f => f.note).join('، ')) + '</span>' : '');
     if (j.explanation) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>الشرح:</b> ' + esc(j.explanation); }
@@ -693,17 +996,18 @@ async function sendAnswer() {
       setQuestion(j.question);
     }
   } catch (e) { $('turnMsg').innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
-  finally { $('btnSend').disabled = false; }
+  finally { $('btnSend').disabled = false; resetWriteTrack(); }
 }
 async function finishExam() {
   if (!sessionId) return;
   try {
-    const j = await api('/api/sessions/' + sessionId + '/finish', { method: 'POST', body: '{}' });
+    const j = await api('/api/sessions/' + sessionId + '/finish', { method: 'POST', body: JSON.stringify({ gaze: gazeSummary() }) });
     showStudentReport(j.report);
   } catch (e) { alert('تعذر إنهاء الامتحان: ' + e.message); }
 }
 function showStudentReport(rep) {
   stopTimer();
+  stopCamera();
   $('stuExamBox').classList.add('hide');
   $('stuReport').classList.remove('hide');
   $('progBar').style.width = '100%';

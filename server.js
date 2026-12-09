@@ -382,6 +382,90 @@ function majorityLLM(sess) {
   for (const p of order) { const n = c[p] || 0; if (n > bestN) { best = p; bestN = n; } }
   return best;
 }
+/* ---------------- gaze + writing behavior (anti-cheat signals) ----------------
+   The camera and the writing tracker run entirely on the student's device.
+   Only small summaries leave the device: gaze totals and writing flags.
+   Everything here is a suspicion signal — never proof, never auto-fail. */
+function sanitizeGaze(g) {
+  const n = (v, cap) => { const x = Math.floor(Number(v) || 0); return Number.isFinite(x) ? Math.max(0, Math.min(cap, x)) : 0; };
+  return { lookAwayCount: n(g.lookAwayCount, 999), lookAwaySeconds: n(g.lookAwaySeconds, 36000), faceMissingCount: n(g.faceMissingCount, 999) };
+}
+function gazeFlags(gaze) {
+  const out = [];
+  if (!gaze) return out;
+  const away = gaze.lookAwayCount || 0;
+  const secs = gaze.lookAwaySeconds || 0;
+  const missing = gaze.faceMissingCount || 0;
+  if (away > 0) out.push({ type: 'gaze-away', count: away, seconds: secs, note: '👁️ بص بعيد عن الشاشة: ' + away + (away === 1 ? ' مرة' : ' مرات') + (secs ? ' (' + secs + ' ثانية)' : '') });
+  if (missing > 0) out.push({ type: 'gaze-noface', count: missing, note: '📷 وش الطالب اختفى من الكاميرا: ' + missing + (missing === 1 ? ' مرة' : ' مرات') });
+  return out;
+}
+function withTimeout(promise, ms, fallback) {
+  let timer = null;
+  const timeout = new Promise(res => { timer = setTimeout(() => res(fallback), ms); });
+  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
+/* AI-origin check: does the model think the WRITTEN answers look
+   student-written or AI-generated? Grounded in hard evidence (paste events,
+   typing speed, per-answer delay, gaze) — never style alone. Never blocks
+   or fails the report: any failure returns verdict "unknown". */
+async function checkAnswerOrigin(answers, writingFlags, extra) {
+  const written = (answers || []).filter(a => a.modality === 'written');
+  if (!written.length) {
+    return { verdict: 'student', reason: 'كل الإجابات صوتية — يصعب توليدها لحظياً بالذكاء الاصطناعي.', evidence: [] };
+  }
+  if (LLM_MODE === 'fallback') {
+    return { verdict: 'unknown', reason: 'تعذر فحص مصدر الإجابات' };
+  }
+  const lines = (answers || []).map(a => {
+    let s = 'السؤال رقم ' + a.n + ' (' + (a.modality === 'written' ? 'إجابة مكتوبة' : 'إجابة صوتية') + ')';
+    if (a.delaySec != null) s += ': تأخر ' + a.delaySec + ' ثانية قبل الإجابة';
+    s += '\nالإجابة: ' + String(a.answer || '').slice(0, 800);
+    return s;
+  }).join('\n\n');
+  const behavior = [];
+  (writingFlags || []).forEach(f => behavior.push('سلوك كتابة: ' + (f.note || f.type)));
+  if (extra && extra.gaze) {
+    const g = extra.gaze;
+    if (g.lookAwayCount) behavior.push('كاميرا: بص بعيد عن الشاشة ' + g.lookAwayCount + ' مرات (' + (g.lookAwaySeconds || 0) + ' ثانية)');
+    if (g.faceMissingCount) behavior.push('كاميرا: الوجه اختفى من الكاميرا ' + g.faceMissingCount + ' مرات');
+  }
+  const prompt = 'أنت خبير في كشف الغش في الامتحانات الشفوية.\n\n' +
+    'مهمتك: احكم هل الإجابات المكتوبة التالية تبدو من كتابة الطالب نفسه، أم مشكوك فيها، أم يُرجَّح أنها مولَّدة بالذكاء الاصطناعي (منسوخة من مصدر خارجي)؟\n\n' +
+    'قواعد الوزن (مهمة جداً):\n' +
+    '- الإجابات الصوتية يصعب تزويرها لحظياً، فاعتبرها منخفضة الاشتباه افتراضياً.\n' +
+    '- تأخر طويل (أكثر من 25 ثانية) قبل إجابة مكتوبة يزيد الاشتباه — ربما استشار الطالب مصدراً خارجياً أثناء التأخير — خصوصاً إذا اجتمع مع لصق أو كتابة سريعة أو بص بعيد عن الشاشة.\n' +
+    '- التأخر وحده مع كتابة عادية متدرجة دليل ضعيف — واذكر ذلك صراحة في السبب إن كان هو الحال.\n' +
+    '- اللصق والكتابة السريعة والبص بعيداً أدلة سلوكية وليست إثباتاً؛ اجمع كل الأدلة قبل الحكم، ولا تحكم "ai-likely" إلا عند اجتماع أكثر من دليل قوي.\n\n' +
+    'إجابات الطالب:\n' + lines + '\n\n' +
+    'الأدلة السلوكية المسجلة:\n' + (behavior.length ? behavior.join('\n') : '(لا يوجد سلوك مريب مسجل)') + '\n\n' +
+    'أجب بكائن JSON فقط (بدون أي نص خارجه): {"verdict": "student" | "suspicious" | "ai-likely", "reason": "جملة أو جملتان بالعربية ببساطة تشرح الحكم", "evidence": ["نقطة دليل قصيرة", "..."]}';
+  try {
+    const { data: out } = await llmJSON(prompt);
+    if (!out || typeof out !== 'object') throw new Error('bad origin response');
+    const verdict = ['student', 'suspicious', 'ai-likely'].includes(out.verdict) ? out.verdict : 'unknown';
+    const reason = String(out.reason || '').trim().slice(0, 300) || 'تعذر فحص مصدر الإجابات';
+    const evidence = Array.isArray(out.evidence) ? out.evidence.map(e => String(e).slice(0, 200)).filter(Boolean).slice(0, 5) : [];
+    return { verdict, reason, evidence };
+  } catch (e) {
+    console.warn('origin check failed (' + e.message + ')');
+    return { verdict: 'unknown', reason: 'تعذر فحص مصدر الإجابات' };
+  }
+}
+async function originCheckForSession(sess) {
+  const answers = (sess.results || []).map(r => ({
+    n: r.n, question: r.question, answer: r.answer,
+    modality: r.modality || 'voice', delaySec: r.delaySec
+  }));
+  const writingFlags = [];
+  for (const r of sess.results || []) {
+    for (const f of r.flags || []) {
+      if (f.type === 'paste' || f.type === 'typing-speed') writingFlags.push(f);
+    }
+  }
+  const extra = { gaze: sess.gaze || null };
+  return await withTimeout(checkAnswerOrigin(answers, writingFlags, extra), 30000, { verdict: 'unknown', reason: 'تعذر فحص مصدر الإجابات' });
+}
 function buildReport(sess) {
   const ex = DB.exams[sess.examId] || {};
   const results = sess.results || [];
@@ -402,9 +486,9 @@ function buildReport(sess) {
     studentName: sess.studentName, mode: sess.mode, examiner: 'مانو', llm: majorityLLM(sess),
     score: total, max, percent, grade: gradeOf(percent),
     questionsAnswered: results.length, questionsTotal: (ex.questions || []).length,
-    results: results.map(r => ({ n: r.n, question: r.question, topic: r.topic, answer: r.answer, verdict: r.verdict, score: r.score, feedback: r.feedback, delaySec: r.delaySec, llm: r.llm, flags: r.flags || [] })),
+    results: results.map(r => ({ n: r.n, question: r.question, topic: r.topic, answer: r.answer, modality: r.modality || 'voice', verdict: r.verdict, score: r.score, feedback: r.feedback, delaySec: r.delaySec, llm: r.llm, flags: r.flags || [] })),
     strengths, weaknesses, topics,
-    flags: sess.flags || [],
+    flags: (sess.flags || []).concat(gazeFlags(sess.gaze)),
     durationSec: sess.finished ? Math.round((sess.finished - sess.started) / 1000) : null,
     started: sess.started, finished: sess.finished || now()
   };
@@ -487,6 +571,7 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     const b = req.body || {};
     const answer = String(b.answer || '').trim();
     if (!answer) return res.status(400).json({ error: 'اكتب أو انطق إجابتك أولاً.' });
+    const modality = b.modality === 'written' ? 'written' : 'voice';
     const q = ex.questions[sess.currentIndex];
     if (!q) return res.status(400).json({ error: 'لا يوجد سؤال حالي.' });
 
@@ -500,11 +585,22 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     const flags = [];
     if (delaySec > DELAY_FLAG_SEC) flags.push({ type: 'delay', seconds: delaySec, question: q.n, note: 'تأخر الطالب ' + delaySec + ' ثانية قبل الإجابة على السؤال ' + q.n });
     if (b.backgroundVoice) flags.push({ type: 'background-voice', question: q.n, note: 'تم رصد صوت آخر في الخلفية أثناء الإجابة' });
+    // Writing-behavior flags (client-detected paste / typing speed). These are
+    // suspicion signals only — never proof, never auto-fail.
+    if (Array.isArray(b.writingFlags)) {
+      for (const wf of b.writingFlags.slice(0, 5)) {
+        if (!wf || typeof wf.note !== 'string') continue;
+        const type = wf.type === 'paste' ? 'paste' : wf.type === 'typing-speed' ? 'typing-speed' : 'writing';
+        flags.push({ type, question: q.n, note: String(wf.note).slice(0, 200) });
+      }
+    }
     if (flags.length) sess.flags.push(...flags);
+    // Camera gaze summary (running totals from the student's device).
+    if (b.gaze && typeof b.gaze === 'object') sess.gaze = sanitizeGaze(b.gaze);
 
     const history = sess.results.map(r => ({ q: r.question, a: r.answer, verdict: r.verdict }));
     const ev = await evaluateTurn({ q, studentAnswer: answer, history, difficulty: ex.difficulty, mode: sess.mode, followupsUsed: sess.followupsUsed });
-    const result = { n: q.n, question: q.text, topic: q.topic, answer, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, llm: ev.llm, flags, explanation: ev.explanation || undefined };
+    const result = { n: q.n, question: q.text, topic: q.topic, answer, modality, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, llm: ev.llm, flags, explanation: ev.explanation || undefined };
     // A follow-up answer completes the SAME question: update its result
     // (keep the better score) instead of adding a second row for it.
     if (sess.awaitingFollowup && sess.results.length && sess.results[sess.results.length - 1].n === q.n) {
@@ -544,6 +640,7 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     if (sess.currentIndex >= ex.questions.length) {
       sess.state = 'finished'; sess.finished = now();
       const report = buildReport(sess);
+      report.originCheck = await originCheckForSession(sess);
       DB.reports[sess.id] = report; saveDB();
       return res.json({
         ok: true, verdict: ev.verdict, score: ev.score, feedback: ev.feedback,
@@ -565,11 +662,14 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
   } catch (e) { return res.status(500).json({ error: 'Server error: ' + e.message }); }
 });
 
-app.post('/api/sessions/:id/finish', (req, res) => {
+app.post('/api/sessions/:id/finish', async (req, res) => {
   const sess = DB.sessions[req.params.id];
   if (!sess) return res.status(404).json({ error: 'الجلسة غير موجودة.' });
+  const b = req.body || {};
+  if (b.gaze && typeof b.gaze === 'object') sess.gaze = sanitizeGaze(b.gaze);
   if (sess.state !== 'finished') { sess.state = 'finished'; sess.finished = now(); }
   const report = buildReport(sess);
+  report.originCheck = await originCheckForSession(sess);
   DB.reports[sess.id] = report; saveDB();
   res.json({ ok: true, report });
 });
