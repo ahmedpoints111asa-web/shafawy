@@ -530,6 +530,16 @@ app.get('/api/reports', (req, res) => {
   const list = Object.values(DB.reports).sort((a, b) => (b.finished || 0) - (a.finished || 0));
   res.json({ reports: list });
 });
+app.delete('/api/exams/:id', (req, res) => {
+  if (!DB.exams[req.params.id]) return res.status(404).json({ error: 'الامتحان غير موجود.' });
+  delete DB.exams[req.params.id]; saveDB();
+  res.json({ ok: true });
+});
+app.delete('/api/reports/:id', (req, res) => {
+  if (!DB.reports[req.params.id]) return res.status(404).json({ error: 'التقرير غير موجود.' });
+  delete DB.reports[req.params.id]; saveDB();
+  res.json({ ok: true });
+});
 
 /* ---------------- frontend ---------------- */
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));

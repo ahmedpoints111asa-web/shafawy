@@ -5,67 +5,147 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>شفوي — امتحان شفوي مع مانو | نبراس تك</title>
 <meta name="description" content="شفوي: وكيل ذكاء اصطناعي يمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى، ويطلع التقرير فوراً.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
-  :root{--navy:#0b1230;--navy2:#111a42;--card:#151f4d;--line:#26336f;--amber:#f5a623;--amber2:#ffcf5c;--green:#22c55e;--red:#ef4444;--ink:#eef1ff;--mut:#aab4e0}
-  body{margin:0;background:linear-gradient(180deg,#0b1230,#0a0e24 60%,#0b1230);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.7;min-height:100vh}
-  header{position:sticky;top:0;z-index:10;background:rgba(11,18,48,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  :root{
+    --bg:#0b1113; --bg2:#0e1a1c;
+    --card:#142120; --card2:#0f1a19;
+    --line:#233936; --line2:#2e4a45;
+    --ink:#eef5f2; --mut:#9db3ac;
+    --gold:#f0b23e; --gold2:#ffd97a; --gold-deep:#b9832a;
+    --teal:#2dd4bf; --green:#34d399; --red:#f87171; --red-bg:#3a1d1d;
+    --shadow:0 12px 32px rgba(0,0,0,.38);
+  }
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Tajawal",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    line-height:1.75; min-height:100vh;
+    background:
+      radial-gradient(900px 480px at 88% -8%, rgba(240,178,62,.14), transparent 60%),
+      radial-gradient(760px 420px at 4% 0%, rgba(45,212,191,.10), transparent 55%),
+      linear-gradient(180deg,#0d181a,#0a1011 55%,#0d1718);
+    background-attachment:fixed;
+  }
+  header{position:sticky;top:0;z-index:10;background:rgba(11,17,19,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
   .bar{max-width:1020px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--amber),#ff7a18);display:grid;place-items:center;font-size:24px;box-shadow:0 4px 16px rgba(245,166,35,.35)}
-  .brand b{font-size:22px}
+  .logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--gold),#e07b1f);display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px rgba(240,178,62,.35)}
+  .brand b{font-size:22px;font-weight:800;letter-spacing:.2px}
   .brand small{display:block;color:var(--mut);font-size:12px}
   .sp{flex:1}
-  .pill{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mut)}
-  .pill b{color:var(--amber2)}
-  main{max-width:1020px;margin:0 auto;padding:18px 16px 60px}
-  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-  .tab{border:1px solid var(--line);background:var(--navy2);color:var(--ink);border-radius:12px;padding:10px 18px;font-size:16px;cursor:pointer;font-family:inherit}
-  .tab.on{background:var(--amber);border-color:var(--amber);color:#231a00;font-weight:800}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
-  h2{margin:0 0 6px;font-size:20px}
-  h3{margin:14px 0 6px;font-size:17px;color:var(--amber2)}
+  .pill{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--mut);background:rgba(255,255,255,.03)}
+  .pill b{color:var(--gold2)}
+  main{max-width:1020px;margin:0 auto;padding:20px 16px 64px}
+  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:10px 20px;font-size:15px;cursor:pointer;font-family:inherit;transition:all .15s}
+  .tab:hover{border-color:var(--gold);color:var(--gold2)}
+  .tab.on{background:linear-gradient(135deg,var(--gold),#e59a1f);border-color:transparent;color:#241a00;font-weight:800;box-shadow:0 4px 14px rgba(240,178,62,.35)}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:var(--shadow)}
+  h2{margin:0 0 8px;font-size:21px;font-weight:800}
+  h3{margin:16px 0 8px;font-size:17px;color:var(--gold2);font-weight:700}
   p{margin:6px 0;color:var(--mut)}
-  label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
-  input,select,textarea{width:100%;background:#0c1338;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
+  label{display:block;font-size:14px;color:var(--mut);margin:14px 0 5px;font-weight:500}
+  input,select,textarea{width:100%;background:#0c1514;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:11px 14px;font-size:16px;font-family:inherit;transition:border-color .15s, box-shadow .15s}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,178,62,.22)}
   textarea{min-height:120px;resize:vertical}
   .row{display:flex;gap:10px;flex-wrap:wrap}
   .row>*{flex:1;min-width:140px}
-  button{font-family:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700}
-  .btn-amber{background:var(--amber);color:#231a00}
-  .btn-amber:hover{background:var(--amber2)}
-  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
-  .btn-green{background:var(--green);color:#04160a}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700;transition:filter .15s, transform .1s}
+  button:active{transform:translateY(1px)}
+  .btn-amber{background:linear-gradient(135deg,var(--gold),#e59a1f);color:#241a00;box-shadow:0 4px 14px rgba(240,178,62,.28)}
+  .btn-amber:hover{filter:brightness(1.08)}
+  .btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold2)}
+  .btn-green{background:linear-gradient(135deg,#34d399,#10b981);color:#03130c}
+  .btn-green:hover{filter:brightness(1.08)}
   .btn-red{background:var(--red);color:#fff}
-  .btn:disabled{opacity:.5;cursor:not-allowed}
-  .exam-item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .btn-sm{padding:8px 14px;font-size:14px;border-radius:10px}
+  .btn-danger{color:#fca5a5}
+  .btn-danger:hover{border-color:var(--red);color:#f87171;background:rgba(248,113,113,.08)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .exam-item{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.02);transition:border-color .15s}
+  .exam-item:hover{border-color:var(--line2)}
   .exam-item b{font-size:16px}
   .exam-item small{color:var(--mut);display:block}
-  .tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#0c1338;border:1px solid var(--line);color:var(--mut)}
+  .tag{font-size:12px;border-radius:999px;padding:3px 10px;background:#0c1514;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
   .tag.fallback{color:#fbbf24;border-color:#92610a}
   .tag.gemini{color:#4ade80;border-color:#166534}
-  .report-score{font-size:56px;font-weight:900;line-height:1;color:var(--amber2)}
-  .grade{display:inline-block;background:var(--amber);color:#231a00;font-weight:800;border-radius:999px;padding:4px 14px;margin-top:6px}
-  .qrow{border-top:1px solid var(--line);padding:10px 0}
+  .report-score{font-size:56px;font-weight:900;line-height:1;color:var(--gold2)}
+  .grade{display:inline-block;background:linear-gradient(135deg,var(--gold),#e59a1f);color:#241a00;font-weight:800;border-radius:999px;padding:4px 16px;margin-top:8px}
+  .qrow{border-top:1px solid var(--line);padding:12px 0}
   .qrow .v{font-weight:700}
   .v.correct{color:#4ade80}.v.partial{color:#fbbf24}.v.wrong{color:#f87171}
-  .flag{background:#3f1d1d;border:1px solid #7f2d2d;color:#fca5a5;border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}
-  .mano{display:flex;gap:12px;align-items:flex-start}
-  .avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8 55%,#dc2626);display:grid;place-items:center;font-size:34px;flex:none;box-shadow:0 0 0 3px #f5a62333,0 6px 18px rgba(0,0,0,.4)}
-  .bubble{background:#0c1338;border:1px solid var(--line);border-radius:16px;border-start-start-radius:4px;padding:12px 14px;flex:1}
-  .bubble .who{font-size:12px;color:var(--amber2);font-weight:700}
-  .microw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .flag{background:var(--red-bg);border:1px solid #7f2d2d;color:#fca5a5;border-radius:12px;padding:9px 13px;margin:8px 0;font-size:14px}
+  .mano{display:flex;gap:14px;align-items:flex-start}
+  .avatar{width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8 55%,#dc2626);display:grid;place-items:center;font-size:34px;flex:none;box-shadow:0 0 0 3px rgba(240,178,62,.35),0 8px 20px rgba(0,0,0,.45)}
+  .bubble{background:#0c1514;border:1px solid var(--line);border-radius:18px;border-start-start-radius:4px;padding:14px 16px;flex:1}
+  .bubble .who{font-size:12px;color:var(--gold2);font-weight:700}
+  .microw{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
   .mic{width:64px;height:64px;border-radius:50%;background:var(--red);color:#fff;font-size:28px;display:grid;place-items:center;border:0;flex:none}
   .mic.on{background:var(--green);animation:pulse 1.2s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 16px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-  .transcript{background:#0c1338;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;min-height:52px;margin-top:10px}
-  .prog{height:10px;background:#0c1338;border-radius:999px;overflow:hidden;margin:10px 0}
-  .prog>i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--amber2));transition:width .3s}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 16px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+  .transcript{background:#0c1514;border:1px dashed var(--line);border-radius:12px;padding:11px 13px;min-height:52px;margin-top:12px}
+  .prog{height:10px;background:#0c1514;border-radius:999px;overflow:hidden;margin:10px 0}
+  .prog>i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .3s}
   .hide{display:none!important}
   .note{font-size:13px;color:var(--mut)}
   .err{color:#f87171;font-weight:700}
   .ok{color:#4ade80;font-weight:700}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  @media(max-width:640px){.grid2{grid-template-columns:1fr}.report-score{font-size:44px}}
+  /* hero */
+  .hero{border:1px solid var(--line);border-radius:24px;padding:28px 26px;margin-bottom:18px;background:linear-gradient(135deg,rgba(240,178,62,.14),rgba(45,212,191,.07) 55%,transparent),linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--shadow)}
+  .hero-badge{display:inline-block;font-size:13px;font-weight:700;color:var(--gold2);border:1px solid rgba(240,178,62,.45);background:rgba(240,178,62,.10);border-radius:999px;padding:4px 12px;margin-bottom:10px}
+  .hero h1{margin:0 0 6px;font-size:28px;font-weight:900;line-height:1.35}
+  .hero p{margin:4px 0 12px;font-size:16px;color:var(--mut)}
+  .hero-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .hero-chips span{font-size:13px;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:999px;padding:5px 12px;color:var(--ink)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .stat{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow)}
+  .stat-num{font-size:32px;font-weight:900;line-height:1.1;color:var(--gold2)}
+  .stat-label{font-size:13px;color:var(--mut);margin-top:4px}
+  /* topic bars */
+  .topic-sec{margin-top:14px}
+  .tbar{margin:8px 0}
+  .tbar-head{display:flex;justify-content:space-between;font-size:14px}
+  .tbar-head b{color:var(--gold2)}
+  .tbar-track{height:9px;background:#0c1514;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:4px}
+  .tbar-track i{display:block;height:100%;border-radius:999px}
+  .tb-good{background:linear-gradient(90deg,#34d399,#10b981)}
+  .tb-mid{background:linear-gradient(90deg,var(--gold),#e59a1f)}
+  .tb-low{background:linear-gradient(90deg,#f87171,#dc2626)}
+  /* report card header actions */
+  .rep-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .rep-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .report-card{background:var(--card2)}
+  /* exam search + timer */
+  .exam-search{margin:4px 0 6px}
+  .timer-row{display:flex;align-items:center;gap:8px;margin-top:12px}
+  .timer{font-size:15px;font-weight:800;color:var(--gold2);border:1px solid var(--line);background:#0c1514;border-radius:999px;padding:4px 14px;font-variant-numeric:tabular-nums}
+  .footer{text-align:center;color:var(--mut);font-size:13px;margin-top:26px}
+  @media(max-width:640px){
+    .grid2{grid-template-columns:1fr}
+    .report-score{font-size:44px}
+    .hero{padding:22px 18px}
+    .hero h1{font-size:23px}
+    .stat-num{font-size:26px}
+    .card{padding:18px}
+    .bar{padding:10px 12px}
+  }
+  @media print{
+    @page{margin:14mm}
+    body{background:#fff!important;color:#111!important}
+    body *{visibility:hidden!important}
+    .print-target, .print-target *{visibility:visible!important}
+    .print-target{position:absolute!important;top:0;right:0;left:0;background:#fff!important;color:#111!important;box-shadow:none!important;border:0!important}
+    .print-target .report-score{color:#92400e!important}
+    .print-target .grade{color:#fff!important;background:#b45309!important}
+    .print-target .tag{border-color:#999!important;color:#333!important}
+    .print-target p, .print-target .note{color:#333!important}
+    .no-print{display:none!important}
+  }
 </style>
 </head>
 <body>
@@ -86,6 +166,19 @@
 
   <!-- ============ TEACHER ============ -->
   <section id="view-teacher">
+    <div class="hero">
+      <span class="hero-badge">🎙️ امتحان شفوي بالذكاء الاصطناعي</span>
+      <h1>امتحن طلابك بالصوت — مع مانو</h1>
+      <p>ارفع نص الدرس، ومانو يجهّز الأسئلة منه ويمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى مش بالحفظ، ويسجّل علامات الغش ويطلع التقرير فوراً.</p>
+      <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>📊 تقرير فوري لكل طالب</span></div>
+    </div>
+
+    <div class="stats" id="statsRow">
+      <div class="stat"><div class="stat-num" id="statExams">0</div><div class="stat-label">📝 امتحان</div></div>
+      <div class="stat"><div class="stat-num" id="statReports">0</div><div class="stat-label">📊 تقرير طالب</div></div>
+      <div class="stat"><div class="stat-num" id="statAvg">—</div><div class="stat-label">⭐ متوسط الدرجات</div></div>
+    </div>
+
     <div class="card">
       <h2>اعمل امتحان شفوي جديد</h2>
       <p>ارفع نص الدرس ومانو يجهز الأسئلة منه — أو اكتب الأسئلة بنفسك. الأسئلة دايماً من الدرس بس، والتقييم بالمعنى مش بالحفظ.</p>
@@ -111,6 +204,7 @@
 
     <div class="card">
       <h2>الامتحانات</h2>
+      <input id="examSearch" class="exam-search" placeholder="🔍 ابحث في الامتحانات… (العنوان أو المادة)" oninput="renderExams()">
       <div id="examList"><p>جارٍ التحميل…</p></div>
     </div>
 
@@ -151,6 +245,7 @@
           <small class="note" id="progText"></small>
         </div>
       </div>
+      <div class="timer-row"><span class="timer" id="examTimer">⏱️ 00:00</span><small class="note">الوقت المنقضي في الامتحان</small></div>
       <div style="margin-top:14px">
         <h3 id="qText"></h3>
         <p class="note" id="qTopic"></p>
@@ -176,6 +271,7 @@
 
     <div class="card hide" id="stuReport"></div>
   </section>
+  <div class="footer">شفوي — امتحان شفوي مع مانو • من نبراس تك</div>
 </main>
 
 <script>
@@ -183,6 +279,7 @@ const $ = id => document.getElementById(id);
 let sessionId = null, totalQ = 0, qNum = 0, lastReply = '';
 let questionShownAt = 0; // when the current question was displayed to the student (for the delay flag)
 let recog = null, listening = false, heardText = '';
+let timerInt = null, examStartAt = 0; // elapsed-time timer for the oral exam
 
 async function api(path, opts) {
   const r = await fetch(path, Object.assign({ headers: { 'content-type': 'application/json' } }, opts || {}));
@@ -209,21 +306,48 @@ async function loadConfig() {
 async function loadExams() {
   try {
     const { exams } = await api('/api/exams');
-    $('examList').innerHTML = exams.length ? exams.map(e =>
-      '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
-      '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : 'تجريبي محلي') + '</span>' +
-      '<button class="btn-ghost" onclick="toggleExam(\'' + e.id + '\', this)">عرض الأسئلة</button></div>' +
-      '<div class="hide" id="eq-' + e.id + '" style="border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1338">' +
-      e.questions.map(q => '<div class="qrow"><b>س' + q.n + ':</b> ' + esc(q.text) + (q.modelAnswer ? '<br><span class="note">✓ الإجابة النموذجية: ' + esc(q.modelAnswer) + '</span>' : '') + '</div>').join('') + '</div>'
-    ).join('') : '<p>لا توجد امتحانات بعد — اعمل أول امتحان من فوق.</p>';
     window._exams = exams;
+    renderExams();
+    loadStats();
   } catch (e) { $('examList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
+}
+function renderExams() {
+  const q = ($('examSearch') ? $('examSearch').value : '').trim();
+  const list = (window._exams || []).filter(e => !q || ((e.title || '') + ' ' + (e.subject || '')).includes(q));
+  $('examList').innerHTML = list.length ? list.map(e =>
+    '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
+    '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : 'تجريبي محلي') + '</span>' +
+    '<button class="btn-ghost btn-sm" onclick="toggleExam(\'' + e.id + '\', this)">عرض الأسئلة</button>' +
+    '<button class="btn-ghost btn-sm btn-danger" onclick="deleteExam(\'' + e.id + '\')">🗑️ حذف</button></div>' +
+    '<div class="hide" id="eq-' + e.id + '" style="border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1514">' +
+    e.questions.map(qq => '<div class="qrow"><b>س' + qq.n + ':</b> ' + esc(qq.text) + (qq.modelAnswer ? '<br><span class="note">✓ الإجابة النموذجية: ' + esc(qq.modelAnswer) + '</span>' : '') + '</div>').join('') + '</div>'
+  ).join('') : '<p>لا توجد امتحانات مطابقة — جرّب كلمة بحث تانية.</p>';
 }
 function toggleExam(id, btn) {
   const box = $('eq-' + id);
   if (!box) return;
   const hidden = box.classList.toggle('hide');
   btn.textContent = hidden ? 'عرض الأسئلة' : 'إخفاء الأسئلة';
+}
+async function deleteExam(id) {
+  const e = (window._exams || []).find(x => x.id === id);
+  if (!e) return;
+  if (!confirm('حذف الامتحان «' + e.title + '» نهائياً؟')) return;
+  try {
+    await api('/api/exams/' + id, { method: 'DELETE' });
+    loadExams();
+  } catch (err) { alert('تعذر الحذف: ' + err.message); }
+}
+async function loadStats() {
+  try {
+    const ex = await api('/api/exams');
+    const rp = await api('/api/reports');
+    const exams = ex.exams || [];
+    const reps = rp.reports || [];
+    $('statExams').textContent = exams.length;
+    $('statReports').textContent = reps.length;
+    $('statAvg').textContent = reps.length ? Math.round(reps.reduce((s, r) => s + (r.percent || 0), 0) / reps.length) + '%' : '—';
+  } catch (e) { /* stats are best-effort */ }
 }
 async function createExam() {
   const msg = $('createMsg'); msg.textContent = 'جارٍ تجهيز الامتحان… مانو بيقرأ الدرس ويجهز الأسئلة.';
@@ -246,7 +370,22 @@ async function loadReports() {
   try {
     const { reports } = await api('/api/reports');
     $('reportList').innerHTML = reports.length ? reports.map(rep => reportHTML(rep)).join('') : '<p>لا توجد تقارير بعد.</p>';
+    loadStats();
   } catch (e) { $('reportList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
+}
+async function deleteReport(sessionId) {
+  if (!confirm('حذف هذا التقرير نهائياً؟')) return;
+  try {
+    await api('/api/reports/' + sessionId, { method: 'DELETE' });
+    loadReports();
+  } catch (e) { alert('تعذر الحذف: ' + e.message); }
+}
+function printReport(id) {
+  document.querySelectorAll('.print-target').forEach(el => el.classList.remove('print-target'));
+  const el = $(id);
+  if (!el) return;
+  el.classList.add('print-target');
+  setTimeout(() => window.print(), 50);
 }
 function reportHTML(rep) {
   const flags = (rep.flags || []).map(f => '<div class="flag">⚠️ اشتباه بالغش: ' + esc(f.note || f.type) + '</div>').join('');
@@ -257,18 +396,40 @@ function reportHTML(rep) {
     (r.delaySec != null ? ' <span class="note">• ⏱️ ' + r.delaySec + ' ثانية قبل الإجابة</span>' : '') +
     (r.feedback ? '<br><span class="note">' + esc(r.feedback) + '</span>' : '') + '</div>'
   ).join('');
-  return '<div class="card" style="background:#0c1338"><b>' + esc(rep.studentName) + '</b> — ' + esc(rep.examTitle) +
+  const topicBars = (rep.topics || []).length ? '<div class="topic-sec"><div class="note" style="font-weight:700;color:var(--gold2)">📊 الدرجة حسب الموضوع</div>' +
+    rep.topics.map(t => {
+      const cls = t.percent >= 70 ? 'tb-good' : t.percent >= 55 ? 'tb-mid' : 'tb-low';
+      return '<div class="tbar"><div class="tbar-head"><span>' + esc(t.topic) + '</span><b>' + t.percent + '%</b></div>' +
+        '<div class="tbar-track"><i class="' + cls + '" style="width:' + t.percent + '%"></i></div></div>';
+    }).join('') + '</div>' : '';
+  return '<div class="card report-card" id="rep-' + esc(rep.sessionId) + '">' +
+    '<div class="rep-head"><div><b>' + esc(rep.studentName) + '</b> — ' + esc(rep.examTitle) +
     ' <span class="tag">' + (rep.mode === 'training' ? 'تدريب' : 'امتحان') + '</span> ' +
-    '<span class="tag ' + (rep.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + rep.llm + '</span>' +
+    '<span class="tag ' + (rep.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + rep.llm + '</span></div>' +
+    '<div class="rep-actions"><button class="btn-ghost btn-sm no-print" onclick="printReport(\'rep-' + esc(rep.sessionId) + '\')">🖨️ طباعة</button>' +
+    '<button class="btn-ghost btn-sm btn-danger no-print" onclick="deleteReport(\'' + esc(rep.sessionId) + '\')">🗑️ حذف</button></div></div>' +
     '<div class="report-score">' + rep.percent + '%</div><span class="grade">' + esc(rep.grade) + '</span>' +
     '<p>الدرجة: ' + rep.score + ' من ' + rep.max + (rep.durationSec != null ? ' • المدة: ' + Math.round(rep.durationSec / 60) + ' دقيقة' : '') + '</p>' +
     (rep.strengths && rep.strengths.length ? '<p>💪 نقاط قوة: ' + esc(rep.strengths.join('، ')) + '</p>' : '') +
     (rep.weaknesses && rep.weaknesses.length ? '<p>🎯 يحتاج مراجعة: ' + esc(rep.weaknesses.join('، ')) + '</p>' : '') +
-    flags + rows + '</div>';
+    topicBars + flags + rows + '</div>';
 }
 function verdictAr(v) { return v === 'correct' ? '✅ صحيحة' : v === 'partial' ? '🟡 جزئية' : '❌ خاطئة'; }
 
 /* ---------- student ---------- */
+function fmtTime(ms) {
+  const s = Math.floor(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function startTimer() {
+  stopTimer();
+  examStartAt = Date.now();
+  $('examTimer').textContent = '⏱️ 00:00';
+  timerInt = setInterval(() => { $('examTimer').textContent = '⏱️ ' + fmtTime(Date.now() - examStartAt); }, 1000);
+}
+function stopTimer() {
+  if (timerInt) { clearInterval(timerInt); timerInt = null; }
+}
 async function loadStudentExams() {
   try {
     const { exams } = await api('/api/exams');
@@ -288,6 +449,7 @@ async function startExam() {
     $('stuExamBox').classList.remove('hide');
     $('progBar').style.width = '0%';
     $('progText').textContent = 'السؤال 1 من ' + totalQ;
+    startTimer();
     sayMano(j.greeting);
     setQuestion(j.question);
   } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
@@ -369,14 +531,16 @@ async function finishExam() {
   } catch (e) { alert('تعذر إنهاء الامتحان: ' + e.message); }
 }
 function showStudentReport(rep) {
+  stopTimer();
   $('stuExamBox').classList.add('hide');
   $('stuReport').classList.remove('hide');
   $('progBar').style.width = '100%';
   $('stuReport').innerHTML = '<h2>🎉 تقريرك يا ' + esc(rep.studentName) + '</h2>' + reportHTML(rep) +
-    '<button class="btn-amber" onclick="location.reload()">امتحان جديد</button>';
+    '<div class="row no-print" style="margin-top:12px"><button class="btn-ghost" onclick="printReport(\'stuReport\')">🖨️ طباعة التقرير</button>' +
+    '<button class="btn-amber" onclick="location.reload()">امتحان جديد</button></div>';
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-loadConfig(); loadExams(); loadReports();
+loadConfig(); loadExams(); loadReports(); loadStats();
 </script>
 </body>
 </html>
