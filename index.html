@@ -232,7 +232,7 @@
       </select>
       <div style="margin-top:14px"><button class="btn-green" onclick="startExam()">🎙️ ابدأ الامتحان مع مانو</button></div>
       <p id="stuMsg"></p>
-      <p class="note">المايك بيشتغل في كروم وأندرويد (Web Speech API). لو المايك مش شغال، اكتب إجابتك في الخانة عادي — الامتحان هيشتغل برضه.</p>
+      <p class="note">الامتحان بالصوت بس — المايك بيشتغل في كروم وأندرويد (Web Speech API). اتأكد إن المايك شغال قبل ما تبدأ.</p>
     </div>
 
     <div class="card hide" id="stuExamBox">
@@ -254,13 +254,12 @@
         <button class="mic" id="micBtn" onclick="toggleMic()" title="تحدث">🎤</button>
         <div>
           <b id="micState">دوس على المايك وتكلم</b>
-          <div class="note">أو اكتب إجابتك تحت لو المايك مش شغال</div>
+          <div class="note">اللي تقوله هيظهر فوق — وبعدها دوس "ابعت اللي قولته"</div>
         </div>
       </div>
       <div class="transcript" id="transcript">إجابتك هتظهر هنا…</div>
-      <div class="row" style="margin-top:10px">
-        <input id="answerInput" placeholder="اكتب إجابتك هنا…">
-        <button class="btn-amber" id="btnSend" onclick="sendAnswer()">➤ ابعت الإجابة</button>
+      <div style="margin-top:10px">
+        <button class="btn-amber" id="btnSend" onclick="sendAnswer()">➤ ابعت اللي قولته</button>
       </div>
       <div class="row" style="margin-top:10px">
         <button class="btn-ghost" onclick="finishExam()">🏁 إنهاء الامتحان وعرض التقرير</button>
@@ -457,7 +456,7 @@ async function startExam() {
 function setQuestion(q) {
   $('qText').textContent = 'س' + q.n + ': ' + q.text;
   $('qTopic').textContent = q.topic ? ('الموضوع: ' + q.topic) : '';
-  $('answerInput').value = ''; heardText = ''; $('transcript').textContent = 'إجابتك هتظهر هنا…';
+  heardText = ''; $('transcript').textContent = 'إجابتك هتظهر هنا…';
   questionShownAt = Date.now();
 }
 function sayMano(text) {
@@ -489,15 +488,14 @@ function toggleMic() {
     for (let i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
     heardText = txt;
     $('transcript').textContent = txt;
-    $('answerInput').value = txt;
   };
   recog.onend = () => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'دوس على المايك وتكلم'; };
   recog.onerror = ev => { listening = false; $('micBtn').classList.remove('on'); $('micState').textContent = 'المايك مش شغال (' + ev.error + ') — اكتب إجابتك.'; };
   try { recog.start(); } catch (e) { alert('تعذر تشغيل المايك: ' + e.message); }
 }
 async function sendAnswer() {
-  const ans = ($('answerInput').value || '').trim();
-  if (!ans) { $('turnMsg').innerHTML = '<span class="err">اكتب أو انطق إجابتك الأول.</span>'; return; }
+  const ans = (heardText || '').trim();
+  if (!ans) { $('turnMsg').innerHTML = '<span class="err">انطق إجابتك الأول بالمايك.</span>'; return; }
   if (!sessionId) return;
   $('btnSend').disabled = true;
   $('turnMsg').textContent = 'مانو بيقيّم إجابتك…';
