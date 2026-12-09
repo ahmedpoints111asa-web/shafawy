@@ -402,7 +402,7 @@ function showView(v) {
 async function loadConfig() {
   try {
     const c = await api('/api/config');
-    $('llmPill').innerHTML = 'النموذج: <b>' + (c.llm === 'gemini' ? 'Gemini ' + c.model + ' ⚡' : 'وضع تجريبي محلي (من غير مفتاح)') + '</b>';
+    $('llmPill').innerHTML = 'النموذج: <b>' + (c.llm === 'gemini' ? 'Gemini ' + c.model + ' ⚡' : c.llm === 'mistral' ? 'Mistral ' + c.model + ' 🌪️' : c.llm === 'groq' ? 'Groq ' + c.model + ' ⚡' : 'وضع تجريبي محلي (من غير مفتاح)') + '</b>';
   } catch (e) { $('llmPill').textContent = 'النموذج: غير متصل'; }
 }
 
@@ -420,7 +420,7 @@ function renderExams() {
   const list = (window._exams || []).filter(e => !q || ((e.title || '') + ' ' + (e.subject || '')).includes(q));
   $('examList').innerHTML = list.length ? list.map(e =>
     '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
-    '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : 'تجريبي محلي') + '</span>' +
+    '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : e.llm === 'mistral' ? 'mistral' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : e.llm === 'mistral' ? 'Mistral 🌪️' : e.llm === 'groq' ? 'Groq ⚡' : 'تجريبي محلي') + '</span>' +
     '<button class="btn-ghost btn-sm" onclick="toggleExam(\'' + e.id + '\', this)">عرض الأسئلة</button>' +
     '<button class="btn-ghost btn-sm btn-danger" onclick="deleteExam(\'' + e.id + '\')">🗑️ حذف</button></div>' +
     '<div class="hide" id="eq-' + e.id + '" style="border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1514">' +
@@ -557,7 +557,7 @@ async function createExam() {
       questionCount: Number($('exCount').value) || 5,
       lessonText: $('exLesson').value, questions: manual.length ? manual : undefined
     }) });
-    msg.innerHTML = '<span class="ok">✅ الامتحان جاهز: ' + esc(j.exam.title) + ' — ' + j.exam.questionCount + ' أسئلة (' + (j.exam.llm === 'gemini' ? 'Gemini ⚡' : 'وضع تجريبي محلي') + ').</span>';
+    msg.innerHTML = '<span class="ok">✅ الامتحان جاهز: ' + esc(j.exam.title) + ' — ' + j.exam.questionCount + ' أسئلة (' + (j.exam.llm === 'gemini' ? 'Gemini ⚡' : j.exam.llm === 'mistral' ? 'Mistral 🌪️' : j.exam.llm === 'groq' ? 'Groq ⚡' : 'وضع تجريبي محلي') + ').</span>';
     $('exLesson').value = ''; $('exManual').value = '';
     loadExams();
   } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
