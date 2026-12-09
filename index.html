@@ -173,6 +173,14 @@
   #reportList>p::before{content:'📊'}
   #examList>p.err::before,#reportList>p.err::before{content:'⚠️'}
   .timer-row{display:flex;align-items:center;gap:10px;margin-top:14px}
+  /* lesson file upload */
+  .upload-box{display:flex;align-items:center;gap:12px;border:1px dashed var(--line2);border-radius:12px;padding:14px 16px;margin-top:12px;cursor:pointer;background:rgba(255,255,255,.02);transition:border-color .15s,background .15s}
+  .upload-box:hover{border-color:rgba(240,178,62,.55);background:var(--gold-soft)}
+  .upload-box b{display:block;font-size:15.5px;font-weight:800;color:var(--ink)}
+  .upload-box small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+  .upload-icon{font-size:24px;flex:none}
+  .upload-box input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+  #fileInfo{margin:8px 2px 0}
   .timer{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:var(--gold2);border:1px solid rgba(240,178,62,.35);background:#0c1514;border-radius:var(--r-full);padding:6px 15px;font-variant-numeric:tabular-nums;box-shadow:0 0 0 3px rgba(240,178,62,.08)}
   #btnSend{width:100%;padding:14px 22px}
   .footer{text-align:center;color:var(--mut);font-size:13px;margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
@@ -260,6 +268,12 @@
       </div>
       <label>نص الدرس (مانو يولّد الأسئلة منه)</label>
       <textarea id="exLesson" placeholder="الصق هنا نص الدرس أو الفصل من الكتاب… (20 حرف على الأقل)"></textarea>
+      <label class="upload-box" for="lessonFile">
+        <span class="upload-icon">📎</span>
+        <span><b>أو ارفع ملف الدرس</b><small>PDF أو Word (.docx) أو TXT — بحد أقصى 10 ميجا، والنص بيتستخرج من الملف وتقدر تعدّله قبل ما تعمل الامتحان</small></span>
+        <input type="file" id="lessonFile" accept=".pdf,.docx,.txt" onchange="onLessonFile(event)">
+      </label>
+      <p class="note" id="fileInfo"></p>
       <div class="or-div"><span>أو</span></div>
       <label>أسئلة يدوية — سطر لكل سؤال بالصيغة: السؤال | الإجابة النموذجية | النقاط الجوهرية</label>
       <textarea id="exManual" style="min-height:70px" placeholder="ما وظيفة المعدة؟ | هضم الطعام جزئياً بإفراز العصارة المعدية | الهضم الجزئي، العصارة المعدية"></textarea>
@@ -415,6 +429,98 @@ async function loadStats() {
     $('statReports').textContent = reps.length;
     $('statAvg').textContent = reps.length ? Math.round(reps.reduce((s, r) => s + (r.percent || 0), 0) / reps.length) + '%' : '—';
   } catch (e) { /* stats are best-effort */ }
+}
+/* ---------- lesson file upload (client-side extraction) ---------- */
+const LESSON_MAX_MB = 10;
+const LESSON_MAX_CHARS = 50000;
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const MAMMOTH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+const _scriptCache = {};
+function loadScriptOnce(src) {
+  if (_scriptCache[src]) return _scriptCache[src];
+  _scriptCache[src] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('تعذر تحميل مكتبة قراءة الملف — اتأكد من النت وحاول تاني.'));
+    document.head.appendChild(s);
+  });
+  return _scriptCache[src];
+}
+function lessonFileInfo(msg, isErr) {
+  $('fileInfo').innerHTML = msg ? '<span class="' + (isErr ? 'err' : 'ok') + '">' + msg + '</span>' : '';
+}
+/* Normalize extracted text: CRLF -> LF, collapse blank runs, trim, cap length. */
+function prepareLessonText(raw) {
+  let text = String(raw || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const truncated = text.length > LESSON_MAX_CHARS;
+  if (truncated) text = text.slice(0, LESSON_MAX_CHARS).trim();
+  return { text, truncated };
+}
+async function extractPdfText(file) {
+  await loadScriptOnce(PDFJS_URL);
+  if (!window.pdfjsLib) throw new Error('تعذر تشغيل مكتبة PDF.');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  const buf = await file.arrayBuffer();
+  let pdf;
+  try {
+    pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+  } catch (e) {
+    if (e && (e.name === 'PasswordException' || /password/i.test(e.message || ''))) throw new Error('الملف محمي بكلمة سر — ارفع نسخة من غير حماية.');
+    throw new Error('تعذر قراءة ملف PDF — اتأكد إنه سليم وحاول تاني.');
+  }
+  const parts = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent();
+    parts.push(tc.items.map(it => it.str || '').join(' '));
+  }
+  return parts.join('\n\n');
+}
+async function extractDocxText(file) {
+  await loadScriptOnce(MAMMOTH_URL);
+  if (!window.mammoth) throw new Error('تعذر تشغيل مكتبة Word.');
+  const buf = await file.arrayBuffer();
+  try {
+    const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
+    return res.value || '';
+  } catch (e) {
+    throw new Error('تعذر قراءة ملف Word — اتأكد إنه بصيغة .docx سليمة.');
+  }
+}
+async function onLessonFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = ''; // allow choosing the same file again
+  if (!file) return;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (!['pdf', 'docx', 'txt'].includes(ext)) {
+    lessonFileInfo('❌ الصيغة مش مدعومة — ارفع PDF أو Word (.docx) أو TXT بس.', true);
+    return;
+  }
+  if (file.size > LESSON_MAX_MB * 1024 * 1024) {
+    lessonFileInfo('❌ الملف أكبر من 10 ميجا — ارفع نسخة أصغر.', true);
+    return;
+  }
+  lessonFileInfo('⏳ جارٍ قراءة «' + esc(file.name) + '»…');
+  try {
+    let raw;
+    if (ext === 'txt') raw = await file.text(); // UTF-8, keeps Arabic intact
+    else if (ext === 'pdf') raw = await extractPdfText(file);
+    else raw = await extractDocxText(file);
+    const { text, truncated } = prepareLessonText(raw);
+    if (!text) { lessonFileInfo('❌ الملف فاضي أو مفيهوش نص ممكن قراءته.', true); return; }
+    $('exLesson').value = text;
+    lessonFileInfo('✅ اترفع «' + esc(file.name) + '» — ' + text.length + ' حرف' +
+      (truncated ? ' (اتقص لـ 50,000 حرف — راجع النص قبل ما تعمل الامتحان)' : '') +
+      ' — تقدر تعدّل النص قبل ما تعمل الامتحان. <button class="btn-ghost btn-sm" style="margin-inline-start:8px" onclick="clearLessonFile()">✕ إزالة</button>');
+  } catch (e) {
+    lessonFileInfo('❌ ' + esc(e.message || 'تعذر قراءة الملف.'), true);
+  }
+}
+function clearLessonFile() {
+  $('exLesson').value = '';
+  lessonFileInfo('');
 }
 async function createExam() {
   const msg = $('createMsg'); msg.textContent = 'جارٍ تجهيز الامتحان… مانو بيقرأ الدرس ويجهز الأسئلة.';

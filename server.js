@@ -13,7 +13,12 @@
 //                     Groq is the automatic fallback if Gemini fails, or the
 //                     primary when LLM_PROVIDER=groq.
 //   GROQ_MODEL        Groq model name, default "deepseek-r1-distill-llama-70b".
-//   LLM_PROVIDER      Primary provider: "gemini" (default) or "groq".
+//   MISTRAL_API_KEY   OPTIONAL: Mistral API key (La Plateforme, free Experiment
+//                     tier). Third free provider (Mistral Large). When set, it
+//                     is an automatic fallback if Gemini/Groq fail, or the
+//                     primary when LLM_PROVIDER=mistral.
+//   MISTRAL_MODEL     Mistral model name, default "mistral-large-latest".
+//   LLM_PROVIDER      Primary provider: "gemini" (default), "groq" or "mistral".
 //   DELAY_FLAG_SEC    Seconds of silence before an answer counts as a cheating
 //                     suspicion flag (default 25). Flag only — never auto-fail.
 //   SHAFAWY_DATA_DIR  Data directory (default ./data). Store: db.json.
@@ -31,20 +36,25 @@ const GEMINI_API_KEY = E.GEMINI_API_KEY || '';
 const GEMINI_MODEL = E.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GROQ_API_KEY = E.GROQ_API_KEY || '';
 const GROQ_MODEL = E.GROQ_MODEL || 'deepseek-r1-distill-llama-70b';
+const MISTRAL_API_KEY = E.MISTRAL_API_KEY || '';
+const MISTRAL_MODEL = E.MISTRAL_MODEL || 'mistral-large-latest';
 const DELAY_FLAG_SEC = Number(E.DELAY_FLAG_SEC || 25);
 const DATA_DIR = E.SHAFAWY_DATA_DIR || path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
-// Primary provider: gemini (default) or groq. If the requested primary has no
-// key, the other keyed provider becomes primary; with no keys at all the
-// clearly labeled local fallback is used. The non-primary keyed provider is
-// the automatic fallback if the primary call fails.
+// Primary provider: gemini (default), groq or mistral. If the requested
+// primary has no key, the next keyed provider becomes primary; with no keys
+// at all the clearly labeled local fallback is used. The non-primary keyed
+// providers are tried in turn if the primary call fails.
 const HAS_GEMINI = !!GEMINI_API_KEY;
 const HAS_GROQ = !!GROQ_API_KEY;
+const HAS_MISTRAL = !!MISTRAL_API_KEY;
 const WANT = String(E.LLM_PROVIDER || 'gemini').toLowerCase();
-const LLM_MODE = WANT === 'groq'
-  ? (HAS_GROQ ? 'groq' : (HAS_GEMINI ? 'gemini' : 'fallback'))
-  : (HAS_GEMINI ? 'gemini' : (HAS_GROQ ? 'groq' : 'fallback'));
-const ACTIVE_MODEL = LLM_MODE === 'groq' ? GROQ_MODEL : GEMINI_MODEL;
+const LLM_MODE = WANT === 'mistral'
+  ? (HAS_MISTRAL ? 'mistral' : (HAS_GEMINI ? 'gemini' : (HAS_GROQ ? 'groq' : 'fallback')))
+  : WANT === 'groq'
+    ? (HAS_GROQ ? 'groq' : (HAS_GEMINI ? 'gemini' : (HAS_MISTRAL ? 'mistral' : 'fallback')))
+    : (HAS_GEMINI ? 'gemini' : (HAS_GROQ ? 'groq' : (HAS_MISTRAL ? 'mistral' : 'fallback')));
+const ACTIVE_MODEL = LLM_MODE === 'mistral' ? MISTRAL_MODEL : LLM_MODE === 'groq' ? GROQ_MODEL : GEMINI_MODEL;
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -137,6 +147,35 @@ async function groqJSON(prompt, { timeoutMs = 60000 } = {}) {
     return parseJSONLoose(text);
   } finally { clearTimeout(t); }
 }
+/* ---------------- Mistral (free Experiment tier) via La Plateforme API ---------------- */
+async function mistralJSON(prompt, { timeoutMs = 60000 } = {}) {
+  const url = 'https://api.mistral.ai/v1/chat/completions';
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + MISTRAL_API_KEY },
+      body: JSON.stringify({
+        model: MISTRAL_MODEL,
+        messages: [
+          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.4,
+        response_format: { type: 'json_object' }
+      }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error('Mistral HTTP ' + res.status);
+    const data = await res.json();
+    const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+    // Strip any inline <think> block, same as groqJSON, so only the JSON
+    // answer reaches the parser.
+    const text = String(msg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+    return parseJSONLoose(text);
+  } finally { clearTimeout(t); }
+}
 /* Route one LLM call through the primary provider, falling back to the other
    keyed provider on failure. Returns { data, llm } so callers label the turn
    with the provider that actually answered. A fast failure (HTTP 503/429 or a
@@ -154,8 +193,17 @@ async function callWithFastRetry(fn) {
     throw e;
   }
 }
+/* Try order per primary provider: primary first, then the other keyed
+   providers. With mistral primary: mistral → gemini → groq. With gemini
+   primary: gemini → groq → mistral (groq before mistral preserves the
+   previous behavior). With groq primary: groq → gemini → mistral. */
+const PROVIDER_ORDER = {
+  mistral: ['mistral', 'gemini', 'groq'],
+  gemini: ['gemini', 'groq', 'mistral'],
+  groq: ['groq', 'gemini', 'mistral']
+};
 async function llmJSON(prompt) {
-  const order = LLM_MODE === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
+  const order = PROVIDER_ORDER[LLM_MODE] || ['gemini', 'groq', 'mistral'];
   let lastErr = null;
   for (const p of order) {
     if (p === 'gemini' && HAS_GEMINI) {
@@ -165,6 +213,10 @@ async function llmJSON(prompt) {
     if (p === 'groq' && HAS_GROQ) {
       try { return { data: await callWithFastRetry(() => groqJSON(prompt)), llm: 'groq' }; }
       catch (e) { lastErr = e; console.warn('Groq call failed (' + e.message + ') — trying fallback provider'); }
+    }
+    if (p === 'mistral' && HAS_MISTRAL) {
+      try { return { data: await callWithFastRetry(() => mistralJSON(prompt)), llm: 'mistral' }; }
+      catch (e) { lastErr = e; console.warn('Mistral call failed (' + e.message + ') — trying fallback provider'); }
     }
   }
   throw lastErr || new Error('no LLM provider available');
@@ -325,7 +377,7 @@ function publicExam(ex, forStudent) {
    prefer a real provider over the local fallback. */
 function majorityLLM(sess) {
   const c = sess.llmCounts || {};
-  const order = ['gemini', 'groq', 'fallback'];
+  const order = ['mistral', 'gemini', 'groq', 'fallback'];
   let best = sess.llm || LLM_MODE, bestN = -1;
   for (const p of order) { const n = c[p] || 0; if (n > bestN) { best = p; bestN = n; } }
   return best;
@@ -547,7 +599,7 @@ app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.ht
 
 app.listen(PORT, () => {
   console.log('شفوي (Shafawy) listening on port ' + PORT);
-  console.log('Shafawy LLM: ' + LLM_MODE + (LLM_MODE === 'fallback' ? ' — local fallback evaluator (set GEMINI_API_KEY or GROQ_API_KEY for the strongest free model)' : ' (model ' + ACTIVE_MODEL + ')'));
+  console.log('Shafawy LLM: ' + LLM_MODE + (LLM_MODE === 'fallback' ? ' — local fallback evaluator (set GEMINI_API_KEY, GROQ_API_KEY or MISTRAL_API_KEY for the strongest free model)' : ' (model ' + ACTIVE_MODEL + ')'));
   console.log('Shafawy store: db.json (' + DB_PATH + ')');
   console.log('Shafawy anti-cheat: delay flag after ' + DELAY_FLAG_SEC + 's (flag only, never auto-fail)');
 });
