@@ -264,7 +264,7 @@ const now = () => Date.now();
 /* ---------------- examiner system prompt ---------------- */
 let EXAMINER_PROMPT = '';
 try { EXAMINER_PROMPT = fs.readFileSync(path.join(__dirname, 'prompts', 'mano-examiner.md'), 'utf8'); }
-catch (e) { EXAMINER_PROMPT = 'You are مانو, a friendly Egyptian-Arabic oral examiner. Ask one question at a time, evaluate answers by meaning, and reply in JSON only.'; }
+catch (e) { EXAMINER_PROMPT = 'You are مانو, a friendly oral examiner who speaks formal Modern Standard Arabic (فصحى). Ask one question at a time, evaluate answers by meaning, understand student requests (another question, repeat, hint, skip, finish), and reply in JSON only.'; }
 
 /* ---------------- Gemini (free tier) via REST fetch ---------------- */
 async function geminiJSON(prompt, { timeoutMs = 60000 } = {}) {
@@ -311,7 +311,7 @@ async function groqJSON(prompt, { timeoutMs = 60000 } = {}) {
       body: JSON.stringify({
         model: GROQ_MODEL,
         messages: [
-          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'system', content: 'You are مانو, a friendly oral examiner who speaks formal Modern Standard Arabic (فصحى). Reply in JSON only.' },
           { role: 'user', content: prompt }
         ],
         temperature: 0.4
@@ -339,7 +339,7 @@ async function mistralJSON(prompt, { timeoutMs = 60000 } = {}) {
       body: JSON.stringify({
         model: MISTRAL_MODEL,
         messages: [
-          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'system', content: 'You are مانو, a friendly oral examiner who speaks formal Modern Standard Arabic (فصحى). Reply in JSON only.' },
           { role: 'user', content: prompt }
         ],
         temperature: 0.4,
@@ -376,7 +376,7 @@ async function openrouterJSON(prompt, { timeoutMs = 60000 } = {}) {
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
         messages: [
-          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'system', content: 'You are مانو, a friendly oral examiner who speaks formal Modern Standard Arabic (فصحى). Reply in JSON only.' },
           { role: 'user', content: prompt }
         ],
         temperature: 0.4,
@@ -407,7 +407,7 @@ async function cloudflareJSON(prompt, { timeoutMs = 60000 } = {}) {
       body: JSON.stringify({
         model: CLOUDFLARE_MODEL,
         messages: [
-          { role: 'system', content: 'You are مانو, a friendly Egyptian-Arabic oral examiner. Reply in JSON only.' },
+          { role: 'system', content: 'You are مانو, a friendly oral examiner who speaks formal Modern Standard Arabic (فصحى). Reply in JSON only.' },
           { role: 'user', content: prompt }
         ],
         temperature: 0.4,
@@ -440,22 +440,24 @@ async function callWithFastRetry(fn) {
   }
 }
 /* Try order per primary provider: primary first, then the other keyed
-   providers in preference order gemini → openrouter → cloudflare → groq →
-   mistral. With gemini primary: gemini → openrouter → cloudflare → groq →
-   mistral. With openrouter primary: openrouter → gemini → cloudflare →
-   groq → mistral. With cloudflare primary: cloudflare → gemini →
-   openrouter → groq → mistral. Mistral/groq primaries follow the same
-   rule (primary first, then gemini → openrouter → cloudflare, then the
-   remaining provider). */
+   providers in preference order gemini → cloudflare → openrouter → groq →
+   mistral. Cloudflare sits ahead of OpenRouter because OpenRouter's free
+   model (google/gemma-4-31b-it:free) failed 3 times with HTTP 429 on
+   2026-12-10, while Cloudflare Llama 3.3 answered in ~1-3s. With gemini
+   primary: gemini → cloudflare → openrouter → groq → mistral. With
+   openrouter primary: openrouter → gemini → cloudflare → groq → mistral.
+   With cloudflare primary: cloudflare → gemini → openrouter → groq →
+   mistral. Mistral/groq primaries follow the same rule (primary first,
+   then gemini → cloudflare → openrouter, then the remaining provider). */
 const PROVIDER_ORDER = {
-  mistral: ['mistral', 'gemini', 'openrouter', 'cloudflare', 'groq'],
-  gemini: ['gemini', 'openrouter', 'cloudflare', 'groq', 'mistral'],
-  groq: ['groq', 'gemini', 'openrouter', 'cloudflare', 'mistral'],
+  mistral: ['mistral', 'gemini', 'cloudflare', 'openrouter', 'groq'],
+  gemini: ['gemini', 'cloudflare', 'openrouter', 'groq', 'mistral'],
+  groq: ['groq', 'gemini', 'cloudflare', 'openrouter', 'mistral'],
   openrouter: ['openrouter', 'gemini', 'cloudflare', 'groq', 'mistral'],
   cloudflare: ['cloudflare', 'gemini', 'openrouter', 'groq', 'mistral']
 };
 async function llmJSON(prompt) {
-  const order = PROVIDER_ORDER[LLM_MODE] || ['gemini', 'openrouter', 'cloudflare', 'groq', 'mistral'];
+  const order = PROVIDER_ORDER[LLM_MODE] || ['gemini', 'cloudflare', 'openrouter', 'groq', 'mistral'];
   let lastErr = null;
   for (const p of order) {
     if (p === 'gemini' && HAS_GEMINI) {
@@ -483,10 +485,10 @@ async function llmJSON(prompt) {
 }
 
 /* ---------------- local fallback (no key — demo never breaks) ----------------
-   Keyword-overlap scoring against the model answer + scripted Egyptian-Arabic
+   Keyword-overlap scoring against the model answer + scripted formal-Arabic
    follow-ups. Clearly labeled as "fallback" in every response/report. */
 const AR_STOP = new Set(('من في إلى على عن أن إن ما لا لم لن هو هي هم نحن أنا أنت هذا هذه ذلك التي الذي الذين كان كانت يكون تكون كما ثم أو و ف ب ل ك قد كل بعض غير بعد قبل عند بين مع دون حتى إذا لو'.split(' ')));
-/* Light Arabic normalization so Egyptian-dialect answers match the model
+/* Light Arabic normalization so dialect and formal-Arabic answers match the model
    answer by meaning: "بيهضم"→"هضم"، "واللعاب"→"لعاب"، "بتقطع"→"تقطع".
    Applied identically to both sides, so it can only help matching — which
    fits the rule "grade by meaning, never require the book's exact wording". */
@@ -510,14 +512,14 @@ function overlapScore(studentAnswer, modelAnswer) {
 }
 function fallbackEvaluate(q, studentAnswer) {
   const r = overlapScore(studentAnswer, q.modelAnswer || '');
-  if (r >= 0.55) return { verdict: 'correct', score: 8 + Math.round(r * 2), feedback: 'إجابة صحيحة بالمعنى، برافو.', strengths: ['وصل المعنى الصحيح'], weaknesses: [] };
-  if (r >= 0.25) return { verdict: 'partial', score: 4 + Math.round(r * 4), feedback: 'إجابة ناقصة، قرّبت.', strengths: ['ذكر جزءاً من الإجابة'], weaknesses: ['ناقصه نقاط جوهرية من الإجابة'] };
-  return { verdict: 'wrong', score: Math.round(r * 6), feedback: 'الإجابة مش صح، خلّيني أسألك بطريقة تانية.', strengths: [], weaknesses: ['الإجابة بعيدة عن المطلوب'] };
+  if (r >= 0.55) return { verdict: 'correct', score: 8 + Math.round(r * 2), feedback: 'إجابة صحيحة بالمعنى، أحسنت.', strengths: ['وصل المعنى الصحيح'], weaknesses: [] };
+  if (r >= 0.25) return { verdict: 'partial', score: 4 + Math.round(r * 4), feedback: 'إجابة ناقصة، اقتربتَ من الإجابة الصحيحة.', strengths: ['ذكر جزءاً من الإجابة'], weaknesses: ['تنقصها نقاط جوهرية من الإجابة'] };
+  return { verdict: 'wrong', score: Math.round(r * 6), feedback: 'الإجابة غير صحيحة، دعني أسألك بطريقة أخرى.', strengths: [], weaknesses: ['الإجابة بعيدة عن المطلوب'] };
 }
 const FOLLOWUP_LINES = [
-  'ممكن توضّح أكتر؟ إيه النقطة الأساسية اللي عايز أسمعها؟',
-  'قرّبت، كمّل — إيه كمان تقدر تقوله عن الموضوع ده؟',
-  'تمام، بس الإجابة ناقصة جزء مهم — فكّر تاني وقولّي.'
+  'هل يمكنك التوضيح أكثر؟ ما النقطة الأساسية التي تريد أن أسمعها؟',
+  'اقتربتَ من الإجابة، واصل — ماذا يمكنك أن تضيف عن هذا الموضوع؟',
+  'حسناً، لكن الإجابة ينقصها جزء مهم — فكّر مجدداً وأخبرني.'
 ];
 function fallbackQuestionsFromLesson(lesson, count) {
   const sentences = String(lesson || '').split(/[.\n؛]+/).map(s => s.trim()).filter(s => s.length > 20).slice(0, count * 2);
@@ -526,7 +528,7 @@ function fallbackQuestionsFromLesson(lesson, count) {
   const templates = [
     s => ({ text: 'اشرح باختصار: ' + clip(s) + '؟', topic: 'شرح من الدرس' }),
     s => ({ text: 'ما المقصود بـ: ' + clip(s) + '؟', topic: 'تعريف من الدرس' }),
-    s => ({ text: 'ليه بيحصل كده؟ ' + clip(s.replace(/^ثم\s+/, '')), topic: 'تفسير من الدرس' })
+    s => ({ text: 'لماذا يحدث ذلك؟ ' + clip(s.replace(/^ثم\s+/, '')), topic: 'تفسير من الدرس' })
   ];
   for (let i = 0; i < count; i++) {
     const s = sentences[i % Math.max(1, sentences.length)] || 'موضوع الدرس';
@@ -534,6 +536,177 @@ function fallbackQuestionsFromLesson(lesson, count) {
     qs.push({ n: i + 1, text: t.text, modelAnswer: s, rubric: 'يذكر النقاط الجوهرية في: ' + s.slice(0, 80), topic: t.topic });
   }
   return qs;
+}
+
+/* ---------------- student requests during the exam ----------------
+   The student may send a REQUEST instead of an answer ("I want another
+   question", "repeat the question"...). Detect it deterministically
+   (both فصحى and Egyptian phrasings — students speak either) BEFORE
+   calling the LLM, so requests are always understood. Only short
+   messages (<= 10 words) count as requests, so a real answer that
+   merely mentions the word "question" is never misclassified. */
+function detectRequest(text) {
+  const t = String(text || '').trim()
+    .replace(/[؟?!.،,]+$/g, '').trim()
+    .replace(/[ً-ٓٓ]/g, '').replace(/[\u064B-\u0652\u0670]/g, ''); // strip Arabic diacritics
+  const words = t.split(/\s+/).filter(Boolean);
+  if (!t || words.length > 10) return null;
+  const has = (...res) => res.some(re => re.test(t));
+  // Repeat first: "قول السؤال تاني" repeats the question, not a new one.
+  if (has(/أعد\s*السؤال/, /كرر\s*السؤال/, /عيد\s*السؤال/, /تعيد\s*السؤال/, /قول\s*السؤال\s*تاني/, /ما\s*سمعت(ش)?\s*السؤال/, /إعادة\s*السؤال/, /ممكن\s*تعيد\s*السؤال/)) return 'repeat';
+  if (has(/سؤال\s*(تاني|ثاني|آخر|اخر|جديد|غير|تانى)/, /غير\s*السؤال/, /بدل\s*السؤال/, /هات\s*سؤال/, /سؤال\s*غير\s*(ده|هذا|ذا)/, /أريد\s*سؤالا?\s*(آخر|جديد)?/, /عايز\s*سؤال/)) return 'newQuestion';
+  if (has(/تخط(ى|ي)?\s*(هذا\s*)?السؤال/, /عدي\s*السؤال/, /السؤال\s*(التالي|اللي\s*بعده|الذي\s*يليه)/, /سيب\s*السؤال/, /اترك\s*السؤال/)) return 'skip';
+  if (has(/تلميح/, /ساعدني/, /ساعدنى/, /محتاج\s*مساعدة/, /عايز\s*مساعدة/)) return 'hint';
+  if (has(/اشرح\s*السؤال/, /وضح\s*السؤال/, /توضيح\s*السؤال/, /لم\s*أفهم\s*السؤال/, /مش\s*فاهم/, /ما\s*فهمت\s*السؤال/, /لم\s*أفهم/)) return 'explain';
+  if (has(/أنه(ِ|ي)?\s*الامتحان/, /انهي\s*الامتحان/, /خلص\s*الامتحان/, /كفاية/, /كفى/, /إنهاء\s*الامتحان/, /أوقف\s*الامتحان/)) return 'finish';
+  if (has(/كم\s*سؤالا?\s*(بقي|بقى|باقي|متبقي)/, /باقي\s*كم\s*سؤال/, /فاضل\s*كم\s*سؤال/)) return 'status';
+  return null;
+}
+
+/* Small LLM helpers for student requests. Both fall back to a safe
+   template when the LLM is unavailable, so a request never fails. */
+async function hintFor(q) {
+  const fallback = 'تلميح: ركّز على ' + (q.topic || 'الفكرة الأساسية في السؤال') + '، وفكّر في النقاط الجوهرية المرتبطة بها.';
+  if (LLM_MODE === 'fallback') return fallback;
+  const prompt = 'أنت مانو، ممتحن شفوي يتحدث اللغة العربية الفصحى.\n\n' +
+    'السؤال: ' + q.text + '\nالإجابة النموذجية (لا تكشفها للطالب): ' + (q.modelAnswer || '') +
+    '\nمعيار التصحيح: ' + (q.rubric || '') +
+    '\n\nاكتب تلميحاً واحداً قصيراً باللغة العربية الفصحى يقرّب الطالب من الإجابة دون أن يعطيها.\nأجب بكائن JSON فقط: {"hint": "نص التلميح"}';
+  try {
+    const { data } = await llmJSON(prompt);
+    const t = String((data && data.hint) || '').trim();
+    if (t) return t.slice(0, 300);
+  } catch (e) { console.warn('hint failed (' + e.message + ')'); }
+  return fallback;
+}
+async function explainQuestion(q) {
+  if (LLM_MODE === 'fallback') return q.text;
+  const prompt = 'أنت مانو، ممتحن شفوي يتحدث اللغة العربية الفصحى.\n\n' +
+    'السؤال: ' + q.text + '\nالإجابة النموذجية (لا تكشفها للطالب): ' + (q.modelAnswer || '') +
+    '\n\nأعد صياغة السؤال بكلمات أبسط وأوضح باللغة العربية الفصحى، دون أن تكشف الإجابة أو أي جزء منها.\nأجب بكائن JSON فقط: {"rephrasedQuestion": "صياغة السؤال المبسطة"}';
+  try {
+    const { data } = await llmJSON(prompt);
+    const t = String((data && data.rephrasedQuestion) || '').trim();
+    if (t) return t.slice(0, 500);
+  } catch (e) { console.warn('explain failed (' + e.message + ')'); }
+  return q.text;
+}
+
+/* Handle one student request (not an answer). Returns the JSON response
+   object for the client, or null if the request could not be handled
+   (the caller then falls through to normal evaluation). Requests are
+   never scored. ctx: { answer, modality, delaySec, flags, q, modelData } */
+async function handleStudentRequest(sess, ex, action, ctx) {
+  const q = ctx.q;
+  const total = ex.questions.length;
+  const qNum = sess.currentIndex + 1;
+  const base = { ok: true, verdict: 'request', score: null, flags: ctx.flags || [], llm: LLM_MODE, questionNumber: qNum, totalQuestions: total };
+  const currentQ = { n: q.n, text: q.text, topic: q.topic };
+  if (action === 'repeat') {
+    sess.lastQuestionAt = now(); saveDB();
+    return Object.assign({}, base, {
+      feedback: 'سأعيد السؤال.', reply: 'سأعيد السؤال: ' + q.text,
+      nextAction: 'repeat', question: currentQ
+    });
+  }
+  if (action === 'status') {
+    const remaining = total - sess.currentIndex;
+    const leftText = remaining === 1 ? 'بقي سؤال واحد' : remaining === 2 ? 'بقي سؤالان' : 'بقي ' + remaining + ' أسئلة';
+    sess.lastQuestionAt = now(); saveDB();
+    return Object.assign({}, base, {
+      feedback: leftText + ' في هذا الامتحان.',
+      reply: leftText + ' في هذا الامتحان. والسؤال الحالي هو: ' + q.text,
+      nextAction: 'repeat', question: currentQ
+    });
+  }
+  if (action === 'hint') {
+    const hint = (ctx.modelData && ctx.modelData.hint) || await hintFor(q);
+    sess.lastQuestionAt = now(); saveDB();
+    return Object.assign({}, base, {
+      feedback: hint, reply: 'إليك تلميحاً: ' + hint,
+      nextAction: 'hint', hint, question: currentQ
+    });
+  }
+  if (action === 'explain') {
+    const rephrased = (ctx.modelData && ctx.modelData.rephrasedQuestion) || await explainQuestion(q);
+    sess.lastQuestionAt = now(); saveDB();
+    return Object.assign({}, base, {
+      feedback: 'سأوضح السؤال.', reply: 'السؤال بصياغة أوضح: ' + rephrased,
+      nextAction: 'explain', rephrasedQuestion: rephrased,
+      question: { n: q.n, text: rephrased, topic: q.topic }
+    });
+  }
+  if (action === 'skip') {
+    sess.results.push({ n: q.n, question: q.text, topic: q.topic, answer: ctx.answer, modality: ctx.modality, verdict: 'skipped', score: 0, feedback: 'تم تخطي السؤال بطلب من الطالب.', delaySec: ctx.delaySec, llm: LLM_MODE, flags: ctx.flags || [] });
+    sess.awaitingFollowup = false;
+    sess.currentIndex += 1; sess.followupsUsed = 0;
+    if (sess.currentIndex >= total) {
+      sess.state = 'finished'; sess.finished = now();
+      const report = buildReport(sess);
+      report.originCheck = await originCheckForSession(sess);
+      DB.reports[sess.id] = report; saveDB();
+      return Object.assign({}, base, {
+        feedback: 'تم تخطي السؤال.', reply: 'تم تخطي السؤال. انتهى الامتحان، تقريرك جاهز.',
+        nextAction: 'finish', report, questionNumber: total
+      });
+    }
+    const nq = (sess.questionOverrides && sess.questionOverrides[sess.currentIndex]) || ex.questions[sess.currentIndex];
+    sess.lastQuestionAt = now(); saveDB();
+    return Object.assign({}, base, {
+      feedback: 'تم تخطي السؤال.', reply: 'تم تخطي السؤال، ننتقل إلى السؤال التالي.',
+      nextAction: 'next', question: { n: nq.n, text: nq.text, topic: nq.topic },
+      questionNumber: sess.currentIndex + 1
+    });
+  }
+  if (action === 'newQuestion') {
+    sess.newQuestionsUsed = (sess.newQuestionsUsed || 0) + 1;
+    if (sess.newQuestionsUsed > 3) {
+      sess.lastQuestionAt = now(); saveDB();
+      return Object.assign({}, base, {
+        feedback: 'لقد طلبتَ سؤالاً جديداً ثلاث مرات في هذا الامتحان.',
+        reply: 'لقد طلبتَ سؤالاً جديداً ثلاث مرات في هذا الامتحان، لنكمل السؤال الحالي: ' + q.text,
+        nextAction: 'repeat', question: currentQ
+      });
+    }
+    const asked = ex.questions.map(x => x.text);
+    let fresh = null;
+    try {
+      const source = (ex.lesson && ex.lesson.trim().length >= 20)
+        ? ex.lesson
+        : ('الموضوع: ' + (q.topic || '') + '\n' + (q.modelAnswer || '') + '\n' + (q.rubric || ''));
+      const gen = await generateQuestions(source, 1, ex.difficulty);
+      fresh = (gen.questions || []).find(x => x.text && !asked.includes(x.text)) || null;
+    } catch (e) { console.warn('new question generation failed (' + e.message + ')'); }
+    if (!fresh) {
+      sess.lastQuestionAt = now(); saveDB();
+      return Object.assign({}, base, {
+        feedback: 'تعذّر توليد سؤال جديد الآن.',
+        reply: 'تعذّر توليد سؤال جديد الآن، لنكمل السؤال الحالي: ' + q.text,
+        nextAction: 'repeat', question: currentQ
+      });
+    }
+    sess.results.push({ n: q.n, question: q.text, topic: q.topic, answer: ctx.answer, modality: ctx.modality, verdict: 'skipped', score: 0, feedback: 'تم تخطي السؤال بطلب من الطالب.', delaySec: ctx.delaySec, llm: LLM_MODE, flags: ctx.flags || [] });
+    fresh.n = q.n;
+    sess.questionOverrides = sess.questionOverrides || {};
+    sess.questionOverrides[sess.currentIndex] = fresh;
+    sess.awaitingFollowup = false; sess.followupsUsed = 0; sess.lastQuestionAt = now();
+    saveDB();
+    return Object.assign({}, base, {
+      feedback: 'سؤال جديد من الدرس.', reply: 'حسناً، إليك سؤالاً جديداً من الدرس: ' + fresh.text,
+      nextAction: 'newQuestion', question: { n: fresh.n, text: fresh.text, topic: fresh.topic }
+    });
+  }
+  if (action === 'finish') {
+    if (sess.state !== 'finished') { sess.state = 'finished'; sess.finished = now(); }
+    const report = buildReport(sess);
+    report.originCheck = await originCheckForSession(sess);
+    DB.reports[sess.id] = report; saveDB();
+    return Object.assign({}, base, {
+      feedback: 'تم إنهاء الامتحان بناءً على طلبك.', reply: 'تم إنهاء الامتحان بناءً على طلبك. تقريرك جاهز.',
+      nextAction: 'finish', report
+    });
+  }
+  return null;
 }
 
 /* ---------------- LLM: generate questions from lesson ---------------- */
@@ -573,10 +746,10 @@ async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, follo
     return Object.assign(ev, {
       llm: 'fallback',
       reply: needFollowup
-        ? 'قرّبت! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
-        : (ev.verdict === 'correct' ? 'برافو، إجابة ممتازة. نكمل للسؤال اللي بعده؟' : 'تمام، خلّيني أسألك السؤال اللي بعده.'),
+        ? 'اقتربتَ من الإجابة! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
+        : (ev.verdict === 'correct' ? 'أحسنت، إجابة ممتازة. ننتقل إلى السؤال التالي؟' : 'حسناً، دعني أسألك السؤال التالي.'),
       nextAction: needFollowup ? 'followup' : 'next',
-      followupQuestion: needFollowup ? ('ممكن توضّح أكتر عن: ' + (q.topic || q.text)) : null,
+      followupQuestion: needFollowup ? ('هل يمكنك التوضيح أكثر عن: ' + (q.topic || q.text)) : null,
       explanation: mode === 'training' ? ('الإجابة الصحيحة باختصار: ' + (q.modelAnswer || '')) : undefined
     });
   }
@@ -593,6 +766,22 @@ async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, follo
   try {
     const { data: out, llm } = await llmJSON(prompt);
     if (!out || !out.verdict) throw new Error('bad evaluation response');
+    // Backup layer: the model itself may detect a student request
+    // (the deterministic detector runs first in the route, so this
+    // only catches phrasings it missed). Requests are never scored.
+    const REQUEST_ACTIONS = ['newQuestion', 'repeat', 'skip', 'hint', 'explain', 'finish'];
+    if (out.verdict === 'request' || REQUEST_ACTIONS.includes(out.nextAction)) {
+      const action = REQUEST_ACTIONS.includes(out.nextAction) ? out.nextAction : 'repeat';
+      return {
+        verdict: 'request', score: 0,
+        feedback: String(out.feedback || ''), reply: String(out.reply || ''),
+        nextAction: action, followupQuestion: null,
+        newQuestion: action === 'newQuestion' ? String(out.newQuestion || '') : undefined,
+        hint: action === 'hint' ? String(out.hint || '') : undefined,
+        rephrasedQuestion: action === 'explain' ? String(out.rephrasedQuestion || '') : undefined,
+        strengths: [], weaknesses: [], explanation: undefined, llm
+      };
+    }
     const verdict = ['correct', 'partial', 'wrong'].includes(out.verdict) ? out.verdict : 'partial';
     let nextAction = out.nextAction === 'followup' && verdict === 'partial' && followupsUsed < 2 ? 'followup' : 'next';
     return {
@@ -610,9 +799,9 @@ async function evaluateTurn({ q, studentAnswer, history, difficulty, mode, follo
     const needFollowup = ev.verdict === 'partial' && followupsUsed < 2;
     return Object.assign(ev, {
       llm: 'fallback', nextAction: needFollowup ? 'followup' : 'next',
-      reply: needFollowup ? 'قرّبت! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
-        : (ev.verdict === 'correct' ? 'برافو، إجابة ممتازة. نكمل للسؤال اللي بعده؟' : 'تمام، خلّيني أسألك السؤال اللي بعده.'),
-      followupQuestion: needFollowup ? ('ممكن توضّح أكتر عن: ' + (q.topic || q.text)) : null,
+      reply: needFollowup ? 'اقتربتَ من الإجابة! ' + FOLLOWUP_LINES[followupsUsed % FOLLOWUP_LINES.length]
+        : (ev.verdict === 'correct' ? 'أحسنت، إجابة ممتازة. ننتقل إلى السؤال التالي؟' : 'حسناً، دعني أسألك السؤال التالي.'),
+      followupQuestion: needFollowup ? ('هل يمكنك التوضيح أكثر عن: ' + (q.topic || q.text)) : null,
       explanation: mode === 'training' ? ('الإجابة الصحيحة باختصار: ' + (q.modelAnswer || '')) : undefined
     });
   }
@@ -656,8 +845,8 @@ function gazeFlags(gaze) {
   const away = gaze.lookAwayCount || 0;
   const secs = gaze.lookAwaySeconds || 0;
   const missing = gaze.faceMissingCount || 0;
-  if (away > 0) out.push({ type: 'gaze-away', count: away, seconds: secs, note: '👁️ بص بعيد عن الشاشة: ' + away + (away === 1 ? ' مرة' : ' مرات') + (secs ? ' (' + secs + ' ثانية)' : '') });
-  if (missing > 0) out.push({ type: 'gaze-noface', count: missing, note: '📷 وش الطالب اختفى من الكاميرا: ' + missing + (missing === 1 ? ' مرة' : ' مرات') });
+  if (away > 0) out.push({ type: 'gaze-away', count: away, seconds: secs, note: '👁️ نظر بعيداً عن الشاشة: ' + away + (away === 1 ? ' مرة' : ' مرات') + (secs ? ' (' + secs + ' ثانية)' : '') });
+  if (missing > 0) out.push({ type: 'gaze-noface', count: missing, note: '📷 اختفى وجه الطالب من الكاميرا: ' + missing + (missing === 1 ? ' مرة' : ' مرات') });
   return out;
 }
 function withTimeout(promise, ms, fallback) {
@@ -687,16 +876,16 @@ async function checkAnswerOrigin(answers, writingFlags, extra) {
   (writingFlags || []).forEach(f => behavior.push('سلوك كتابة: ' + (f.note || f.type)));
   if (extra && extra.gaze) {
     const g = extra.gaze;
-    if (g.lookAwayCount) behavior.push('كاميرا: بص بعيد عن الشاشة ' + g.lookAwayCount + ' مرات (' + (g.lookAwaySeconds || 0) + ' ثانية)');
+    if (g.lookAwayCount) behavior.push('كاميرا: نظر بعيداً عن الشاشة ' + g.lookAwayCount + ' مرات (' + (g.lookAwaySeconds || 0) + ' ثانية)');
     if (g.faceMissingCount) behavior.push('كاميرا: الوجه اختفى من الكاميرا ' + g.faceMissingCount + ' مرات');
   }
   const prompt = 'أنت خبير في كشف الغش في الامتحانات الشفوية.\n\n' +
     'مهمتك: احكم هل الإجابات المكتوبة التالية تبدو من كتابة الطالب نفسه، أم مشكوك فيها، أم يُرجَّح أنها مولَّدة بالذكاء الاصطناعي (منسوخة من مصدر خارجي)؟\n\n' +
     'قواعد الوزن (مهمة جداً):\n' +
     '- الإجابات الصوتية يصعب تزويرها لحظياً، فاعتبرها منخفضة الاشتباه افتراضياً.\n' +
-    '- تأخر طويل (أكثر من 25 ثانية) قبل إجابة مكتوبة يزيد الاشتباه — ربما استشار الطالب مصدراً خارجياً أثناء التأخير — خصوصاً إذا اجتمع مع لصق أو كتابة سريعة أو بص بعيد عن الشاشة.\n' +
+    '- تأخر طويل (أكثر من 25 ثانية) قبل إجابة مكتوبة يزيد الاشتباه — ربما استشار الطالب مصدراً خارجياً أثناء التأخير — خصوصاً إذا اجتمع مع لصق أو كتابة سريعة أو نظر بعيداً عن الشاشة.\n' +
     '- التأخر وحده مع كتابة عادية متدرجة دليل ضعيف — واذكر ذلك صراحة في السبب إن كان هو الحال.\n' +
-    '- اللصق والكتابة السريعة والبص بعيداً أدلة سلوكية وليست إثباتاً؛ اجمع كل الأدلة قبل الحكم، ولا تحكم "ai-likely" إلا عند اجتماع أكثر من دليل قوي.\n\n' +
+    '- اللصق والكتابة السريعة والنظر بعيداً أدلة سلوكية وليست إثباتاً؛ اجمع كل الأدلة قبل الحكم، ولا تحكم "ai-likely" إلا عند اجتماع أكثر من دليل قوي.\n\n' +
     'إجابات الطالب:\n' + lines + '\n\n' +
     'الأدلة السلوكية المسجلة:\n' + (behavior.length ? behavior.join('\n') : '(لا يوجد سلوك مريب مسجل)') + '\n\n' +
     'أجب بكائن JSON فقط (بدون أي نص خارجه): {"verdict": "student" | "suspicious" | "ai-likely", "reason": "جملة أو جملتان بالعربية ببساطة تشرح الحكم", "evidence": ["نقطة دليل قصيرة", "..."]}';
@@ -713,7 +902,7 @@ async function checkAnswerOrigin(answers, writingFlags, extra) {
   }
 }
 async function originCheckForSession(sess) {
-  const answers = (sess.results || []).map(r => ({
+  const answers = (sess.results || []).filter(r => r.verdict !== 'skipped').map(r => ({
     n: r.n, question: r.question, answer: r.answer,
     modality: r.modality || 'voice', delaySec: r.delaySec
   }));
@@ -808,13 +997,14 @@ app.post('/api/sessions', (req, res) => {
   const sess = {
     id: rid(), examId: ex.id, studentName: String(b.studentName || 'طالب').slice(0, 60),
     mode, state: 'active', currentIndex: 0, followupsUsed: 0, awaitingFollowup: false,
+    questionOverrides: {}, newQuestionsUsed: 0,
     results: [], flags: [], llm: LLM_MODE, llmCounts: {}, started: now(), lastQuestionAt: now(), finished: null
   };
   DB.sessions[sess.id] = sess; saveDB();
   const q = ex.questions[0];
   return res.json({
     ok: true, sessionId: sess.id, mode,
-    greeting: 'أنا مانو، همتحنك شفوي في درس ' + (ex.title || ex.subject || '') + '، جاهز؟',
+    greeting: 'أنا مانو، سأمتحنك شفوياً في درس ' + (ex.title || ex.subject || '') + '، هل أنت جاهز؟',
     question: { n: q.n, text: q.text, topic: q.topic },
     questionNumber: 1, totalQuestions: ex.questions.length, llm: LLM_MODE
   });
@@ -832,7 +1022,7 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     const answer = String(b.answer || '').trim();
     if (!answer) return res.status(400).json({ error: 'اكتب أو انطق إجابتك أولاً.' });
     const modality = b.modality === 'written' ? 'written' : 'voice';
-    const q = ex.questions[sess.currentIndex];
+    const q = (sess.questionOverrides && sess.questionOverrides[sess.currentIndex]) || ex.questions[sess.currentIndex];
     if (!q) return res.status(400).json({ error: 'لا يوجد سؤال حالي.' });
 
     // Anti-cheat: delay before an answer counts as a cheating suspicion flag.
@@ -842,6 +1032,14 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
     const serverDelaySec = Math.round((now() - (sess.lastQuestionAt || sess.started)) / 1000);
     const clientDelaySec = (b.delaySec != null && isFinite(Number(b.delaySec)) && Number(b.delaySec) >= 0) ? Math.round(Number(b.delaySec)) : null;
     const delaySec = clientDelaySec != null ? clientDelaySec : serverDelaySec;
+    // Student requests are understood, not graded: detect them first,
+    // before any delay/cheating flag is recorded for this turn.
+    const request = detectRequest(answer);
+    if (request) {
+      if (b.gaze && typeof b.gaze === 'object') sess.gaze = sanitizeGaze(b.gaze);
+      const resp = await handleStudentRequest(sess, ex, request, { answer, modality, delaySec, flags: [], q });
+      if (resp) return res.json(resp);
+    }
     const flags = [];
     if (delaySec > DELAY_FLAG_SEC) flags.push({ type: 'delay', seconds: delaySec, question: q.n, note: 'تأخر الطالب ' + delaySec + ' ثانية قبل الإجابة على السؤال ' + q.n });
     if (b.backgroundVoice) flags.push({ type: 'background-voice', question: q.n, note: 'تم رصد صوت آخر في الخلفية أثناء الإجابة' });
@@ -860,6 +1058,13 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
 
     const history = sess.results.map(r => ({ q: r.question, a: r.answer, verdict: r.verdict }));
     const ev = await evaluateTurn({ q, studentAnswer: answer, history, difficulty: ex.difficulty, mode: sess.mode, followupsUsed: sess.followupsUsed });
+    if (ev.verdict === 'request') {
+      // Backup layer: the model itself detected a student request.
+      const resp = await handleStudentRequest(sess, ex, ev.nextAction, { answer, modality, delaySec, flags, q, modelData: ev });
+      if (resp) return res.json(resp);
+      // If the request could not be handled, fall through and treat the
+      // message as a normal answer.
+    }
     const result = { n: q.n, question: q.text, topic: q.topic, answer, modality, verdict: ev.verdict, score: ev.score, feedback: ev.feedback, delaySec, llm: ev.llm, flags, explanation: ev.explanation || undefined };
     // A follow-up answer completes the SAME question: update its result
     // (keep the better score) instead of adding a second row for it.
@@ -904,12 +1109,12 @@ app.post('/api/sessions/:id/answer', async (req, res) => {
       DB.reports[sess.id] = report; saveDB();
       return res.json({
         ok: true, verdict: ev.verdict, score: ev.score, feedback: ev.feedback,
-        reply: (ev.reply || '') + ' خلصنا الامتحان، تقريرك جاهز.',
+        reply: (ev.reply || '') + ' انتهى الامتحان، تقريرك جاهز.',
         explanation: ev.explanation || undefined,
         nextAction: 'finish', flags, report, llm: ev.llm
       });
     }
-    const nq = ex.questions[sess.currentIndex];
+    const nq = (sess.questionOverrides && sess.questionOverrides[sess.currentIndex]) || ex.questions[sess.currentIndex];
     sess.lastQuestionAt = now();
     saveDB();
     return res.json({
