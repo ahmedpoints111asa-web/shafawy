@@ -93,6 +93,21 @@
   .btn-sm{padding:8px 14px;min-height:0;font-size:14px;border-radius:var(--r-sm)}
   .btn-danger{color:#fca5a5}
   .btn-danger:hover{border-color:var(--red);color:#f87171;background:var(--red-soft)}
+  .auth-card{position:relative;overflow:hidden;max-width:560px;margin:0 auto 18px;border-color:rgba(240,178,62,.55);box-shadow:0 0 0 1px rgba(240,178,62,.15),0 0 45px rgba(240,178,62,.18),0 24px 60px rgba(0,0,0,.5)}
+  .auth-lights{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .auth-lights i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd166;box-shadow:0 0 14px 3px rgba(255,209,102,.8);animation:authfloat 7s ease-in-out infinite}
+  .auth-lights i:nth-child(2){left:12%;top:70%;background:#7dd3fc;box-shadow:0 0 14px 3px rgba(125,211,252,.75);animation-delay:1.2s}
+  .auth-lights i:nth-child(3){left:22%;top:22%;animation-delay:2.1s}
+  .auth-lights i:nth-child(4){left:68%;top:78%;background:#f0abfc;box-shadow:0 0 14px 3px rgba(240,171,252,.75);animation-delay:.6s}
+  .auth-lights i:nth-child(5){left:80%;top:28%;animation-delay:2.8s}
+  .auth-lights i:nth-child(6){left:45%;top:8%;background:#7dd3fc;box-shadow:0 0 14px 3px rgba(125,211,252,.75);animation-delay:1.7s}
+  .auth-lights i:nth-child(7){left:55%;top:88%;animation-delay:3.4s}
+  .auth-lights i:nth-child(8){left:90%;top:55%;background:#f0abfc;box-shadow:0 0 14px 3px rgba(240,171,252,.75);animation-delay:.3s}
+  @keyframes authfloat{0%,100%{transform:translateY(0) scale(1);opacity:.5}50%{transform:translateY(-18px) scale(1.3);opacity:1}}
+  .auth-body{position:relative;z-index:1}
+  .auth-card a{color:var(--gold2);font-weight:700}
+  .user-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--gold-soft);border:1px solid rgba(240,178,62,.35);border-radius:var(--r-md);padding:10px 16px;margin-bottom:18px}
+  .user-bar b{color:var(--gold2)}
   button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}
   .exam-item{border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px;margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.02);transition:border-color .2s,transform .2s,box-shadow .2s,background .2s}
   .exam-item:hover{border-color:rgba(240,178,62,.45);transform:translateY(-2px);box-shadow:var(--sh-sm);background:rgba(255,255,255,.04)}
@@ -252,6 +267,35 @@
 
   <!-- ============ TEACHER ============ -->
   <section id="view-teacher">
+    <div class="card auth-card" id="teacherAuth">
+      <div class="auth-lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="auth-body">
+        <h2>🔐 دخول المعلم</h2>
+        <p>سجّل دخولك بحسابك عشان تعمل امتحانات وتشوف تقارير طلابك. لو معندكش حساب، اعمل حساب جديد في دقيقة.</p>
+        <div id="authLogin">
+          <label>اسم المستخدم</label>
+          <input id="authUser" placeholder="مثال: ahmed" autocomplete="username">
+          <label>كلمة السر</label>
+          <input id="authPass" type="password" placeholder="كلمة السر" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+          <div style="margin-top:14px"><button class="btn-amber" id="btnLogin" onclick="doLogin()">دخول 🚪</button></div>
+          <p id="authMsg"></p>
+          <p class="note">معندكش حساب؟ <a href="#" onclick="toggleAuthMode(event,true)">اعمل حساب جديد</a></p>
+        </div>
+        <div id="authRegister" class="hide">
+          <label>اسم المستخدم</label>
+          <input id="regUser" placeholder="مثال: ahmed" autocomplete="username">
+          <label>كلمة السر (6 أحرف على الأقل)</label>
+          <input id="regPass" type="password" placeholder="كلمة السر" autocomplete="new-password">
+          <label>تأكيد كلمة السر</label>
+          <input id="regPass2" type="password" placeholder="اكتب كلمة السر تاني" autocomplete="new-password" onkeydown="if(event.key==='Enter')doRegister()">
+          <div style="margin-top:14px"><button class="btn-amber" id="btnRegister" onclick="doRegister()">✨ إنشاء الحساب</button></div>
+          <p id="regMsg"></p>
+          <p class="note">عندك حساب؟ <a href="#" onclick="toggleAuthMode(event,false)">سجّل دخولك</a></p>
+        </div>
+      </div>
+    </div>
+    <div id="teacherDash" class="hide">
+      <div class="user-bar"><span>👩‍🏫 مسجّل دخول باسم: <b id="teacherName"></b></span><button class="btn-ghost btn-sm" onclick="doLogout()">🚪 تسجيل الخروج</button></div>
     <div class="hero">
       <span class="hero-badge">🎙️ امتحان شفوي بالذكاء الاصطناعي</span>
       <h1>امتحن طلابك بالصوت — <span class="gold-text">مع مانو</span></h1>
@@ -306,6 +350,7 @@
       <p>الدرجة، نقاط القوة والضعف، وعلامات الاشتباه بالغش (التأخير في الإجابة وغيره).</p>
       <div style="margin-bottom:10px"><button class="btn-ghost" onclick="loadReports()">↻ حدّث التقارير</button></div>
       <div id="reportList"><p>لا توجد تقارير بعد.</p></div>
+    </div>
     </div>
   </section>
 
@@ -397,13 +442,79 @@ function showView(v) {
   $('tabTeacher').classList.toggle('on', v === 'teacher');
   $('tabStudent').classList.toggle('on', v === 'student');
   if (v === 'student') loadStudentExams();
-  if (v === 'teacher') { stopCamera(); loadExams(); loadReports(); }
+  if (v === 'teacher') { stopCamera(); if (teacherUser) { loadExams(); loadReports(); } }
 }
 async function loadConfig() {
   try {
     const c = await api('/api/config');
     $('llmPill').innerHTML = 'النموذج: <b>' + (c.llm === 'gemini' ? 'Gemini ' + c.model + ' ⚡' : c.llm === 'mistral' ? 'Mistral ' + c.model + ' 🌪️' : c.llm === 'groq' ? 'Groq ' + c.model + ' ⚡' : 'وضع تجريبي محلي (من غير مفتاح)') + '</b>';
   } catch (e) { $('llmPill').textContent = 'النموذج: غير متصل'; }
+}
+
+/* ---------- teacher auth ---------- */
+let teacherUser = null;
+async function checkAuth() {
+  try {
+    const me = await api('/api/me');
+    if (me.loggedIn) showTeacherDash(me.username);
+    else showAuth();
+  } catch (e) { showAuth(); }
+}
+function showAuth() {
+  teacherUser = null;
+  $('teacherAuth').classList.remove('hide');
+  $('teacherDash').classList.add('hide');
+  $('examList').innerHTML = '<p>سجّل دخولك عشان تشوف امتحاناتك.</p>';
+  $('reportList').innerHTML = '<p>سجّل دخولك عشان تشوف تقارير طلابك.</p>';
+  $('statExams').textContent = '0';
+  $('statReports').textContent = '0';
+  $('statAvg').textContent = '—';
+}
+function showTeacherDash(username) {
+  teacherUser = username;
+  $('teacherName').textContent = username;
+  $('teacherAuth').classList.add('hide');
+  $('teacherDash').classList.remove('hide');
+  loadExams(); loadReports(); loadStats();
+}
+function toggleAuthMode(ev, toRegister) {
+  if (ev) ev.preventDefault();
+  $('authLogin').classList.toggle('hide', toRegister);
+  $('authRegister').classList.toggle('hide', !toRegister);
+  $('authMsg').textContent = '';
+  $('regMsg').textContent = '';
+}
+async function doLogin() {
+  const btn = $('btnLogin'), msg = $('authMsg');
+  const username = $('authUser').value.trim();
+  const password = $('authPass').value;
+  if (!username || !password) { msg.innerHTML = '<span class="err">اكتب اسم المستخدم وكلمة السر.</span>'; return; }
+  btn.disabled = true; msg.textContent = 'جارٍ تسجيل الدخول…';
+  try {
+    const j = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+    $('authPass').value = '';
+    showTeacherDash(j.username);
+  } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+  finally { btn.disabled = false; }
+}
+async function doRegister() {
+  const btn = $('btnRegister'), msg = $('regMsg');
+  const username = $('regUser').value.trim();
+  const password = $('regPass').value;
+  const password2 = $('regPass2').value;
+  if (!username || !password) { msg.innerHTML = '<span class="err">اكتب اسم المستخدم وكلمة السر.</span>'; return; }
+  if (password !== password2) { msg.innerHTML = '<span class="err">كلمتا السر مش متطابقتين — اكتبهما تاني.</span>'; return; }
+  btn.disabled = true; msg.textContent = 'جارٍ إنشاء الحساب…';
+  try {
+    const j = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) });
+    $('regPass').value = ''; $('regPass2').value = '';
+    showTeacherDash(j.username);
+  } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+  finally { btn.disabled = false; }
+}
+async function doLogout() {
+  try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* already out */ }
+  showAuth();
 }
 
 /* ---------- teacher ---------- */
@@ -413,7 +524,10 @@ async function loadExams() {
     window._exams = exams;
     renderExams();
     loadStats();
-  } catch (e) { $('examList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>'; }
+  } catch (e) {
+    if (String(e.message).includes('login_required')) { showAuth(); return; }
+    $('examList').innerHTML = '<p class="err">تعذر التحميل: ' + esc(e.message) + '</p>';
+  }
 }
 function renderExams() {
   const q = ($('examSearch') ? $('examSearch').value : '').trim();
@@ -642,7 +756,7 @@ function stopTimer() {
 }
 async function loadStudentExams() {
   try {
-    const { exams } = await api('/api/exams');
+    const { exams } = await api('/api/exams?view=student');
     $('stuExam').innerHTML = exams.map(e => '<option value="' + e.id + '">' + esc(e.title) + ' (' + e.questionCount + ' أسئلة)</option>').join('') || '<option value="">لا توجد امتحانات — اطلب من المعلم يعمل واحد</option>';
   } catch (e) { $('stuExam').innerHTML = '<option value="">تعذر التحميل</option>'; }
 }
@@ -1018,7 +1132,7 @@ function showStudentReport(rep) {
     '<button class="btn-amber" onclick="location.reload()">امتحان جديد</button></div>';
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-loadConfig(); loadExams(); loadReports(); loadStats();
+loadConfig(); checkAuth();
 </script>
 </body>
 </html>
