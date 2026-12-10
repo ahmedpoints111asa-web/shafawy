@@ -624,7 +624,7 @@ function reportHTML(rep) {
     (rep.weaknesses && rep.weaknesses.length ? '<p>🎯 يحتاج مراجعة: ' + esc(rep.weaknesses.join('، ')) + '</p>' : '') +
     topicBars + originHTML(rep.originCheck) + flags + rows + '</div>';
 }
-function verdictAr(v) { return v === 'correct' ? '✅ صحيحة' : v === 'partial' ? '🟡 جزئية' : '❌ خاطئة'; }
+function verdictAr(v) { return v === 'correct' ? '✅ صحيحة' : v === 'partial' ? '🟡 جزئية' : v === 'skipped' ? '⏭️ تم تخطيه' : v === 'request' ? '💬 طلب' : '❌ خاطئة'; }
 
 /* ---------- student ---------- */
 function fmtTime(ms) {
@@ -979,9 +979,11 @@ async function sendAnswer() {
   const delaySec = questionShownAt ? Math.round((Date.now() - questionShownAt) / 1000) : undefined;
   try {
     const j = await api('/api/sessions/' + sessionId + '/answer', { method: 'POST', body: JSON.stringify({ answer: ans, delaySec, modality, gaze: gazeSummary(), writingFlags }) });
-    $('turnMsg').innerHTML = verdictAr(j.verdict) + ' — ' + j.score + '/10' + (j.feedback ? ' • ' + esc(j.feedback) : '') +
+    $('turnMsg').innerHTML = (j.verdict === 'request' ? verdictAr(j.verdict) : verdictAr(j.verdict) + ' — ' + j.score + '/10') + (j.feedback ? ' • ' + esc(j.feedback) : '') +
       ((j.flags || []).length ? '<br><span class="err">⚠️ ' + esc(j.flags.map(f => f.note).join('، ')) + '</span>' : '');
-    if (j.explanation) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>الشرح:</b> ' + esc(j.explanation); }
+    if (j.hint) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>تلميح:</b> ' + esc(j.hint); }
+    else if (j.rephrasedQuestion) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>توضيح السؤال:</b> ' + esc(j.rephrasedQuestion); }
+    else if (j.explanation) { $('explainBox').classList.remove('hide'); $('explainBox').innerHTML = '💡 <b>الشرح:</b> ' + esc(j.explanation); }
     else $('explainBox').classList.add('hide');
     sayMano(j.reply || '');
     if (j.nextAction === 'finish' && j.report) { showStudentReport(j.report); return; }
