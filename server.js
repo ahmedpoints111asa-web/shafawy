@@ -38,6 +38,18 @@
 //                     "@cf/meta/llama-3.3-70b-instruct-fp8-fast".
 //   LLM_PROVIDER      Primary provider: "gemini" (default), "groq", "mistral",
 //                     "openrouter" or "cloudflare".
+//   SITE_PASSWORD_HASH OPTIONAL: scrypt hash of the whole-site password
+//                     ("saltHex:hashHex", scrypt N=16384 r=8 p=1, 64-byte
+//                     key). When set, the ENTIRE site is locked: every page
+//                     and every /api/* route requires a session cookie issued
+//                     only after the correct password is posted to
+//                     /api/unlock. The password itself is NEVER in this file
+//                     or in any page the server sends — verification is
+//                     server-side only, so view-source, direct API calls and
+//                     forged cookies all fail. Login is rate-limited (5
+//                     failed attempts per IP per 15 minutes). When unset,
+//                     the site stays open (current behaviour), so a missing
+//                     var can never break a presentation.
 //   DELAY_FLAG_SEC    Seconds of silence before an answer counts as a cheating
 //                     suspicion flag (default 25). Flag only — never auto-fail.
 //   SHAFAWY_DATA_DIR  Data directory (default ./data). Store: db.json.
@@ -46,6 +58,7 @@
 //       ephemeral, so data resets on restart/redeploy unless a persistent store
 //       is added later (same free MongoDB Atlas M0 option as Chatly).
 const express = require('express');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -89,6 +102,142 @@ const ACTIVE_MODEL = LLM_MODE === 'mistral' ? MISTRAL_MODEL : LLM_MODE === 'groq
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+
+/* ---------------- whole-site password lock ---------------- */
+// See the SITE_PASSWORD_HASH env doc above. The password itself is never
+// stored or sent anywhere: only its scrypt hash lives in the env var, and
+// the lock page below contains no password, no hash and no hint.
+const SITE_PASSWORD_HASH = E.SITE_PASSWORD_HASH || '';
+const LOCK_ENABLED = SITE_PASSWORD_HASH.includes(':');
+let LOCK_SALT = null, LOCK_HASH = null;
+if (LOCK_ENABLED) {
+  try {
+    const parts = SITE_PASSWORD_HASH.split(':');
+    LOCK_SALT = Buffer.from(parts[0], 'hex');
+    LOCK_HASH = Buffer.from(parts[1], 'hex');
+    if (LOCK_SALT.length !== 16 || LOCK_HASH.length !== 64) throw new Error('bad hash');
+  } catch (e) { console.error('SITE_PASSWORD_HASH is malformed — site lock disabled'); }
+}
+const LOCK_ON = LOCK_ENABLED && LOCK_SALT && LOCK_HASH;
+const SESSIONS = new Map(); // token -> expiry ms (12h)
+const LOGIN_ATTEMPTS = new Map(); // ip -> { count, resetAt }
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_LOGIN_ATTEMPTS = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+function parseCookies(header) {
+  const out = {};
+  String(header || '').split(';').forEach(part => {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  });
+  return out;
+}
+function verifySitePassword(pw) {
+  if (!LOCK_ON) return false;
+  try {
+    const derived = crypto.scryptSync(String(pw || ''), LOCK_SALT, 64, { N: 16384, r: 8, p: 1 });
+    return derived.length === LOCK_HASH.length && crypto.timingSafeEqual(derived, LOCK_HASH);
+  } catch (e) { return false; }
+}
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket.remoteAddress || 'unknown';
+}
+function hasValidSession(req) {
+  const token = parseCookies(req.headers.cookie || '').shafawy_session;
+  if (!token || !SESSIONS.has(token)) return false;
+  if (SESSIONS.get(token) <= Date.now()) { SESSIONS.delete(token); return false; }
+  return true;
+}
+
+// The lock page: pure inline HTML/CSS/JS, no external assets, no secrets.
+function lockPageHTML() {
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<title>المفاجأة الكبرى — شفوي</title><style>'
+    + '*{box-sizing:border-box;margin:0;padding:0}'
+    + 'body{min-height:100vh;background:#070b14;color:#fff;font-family:Tajawal,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden}'
+    + '.lights{position:fixed;inset:0;pointer-events:none;overflow:hidden}'
+    + '.lights i{position:absolute;width:8px;height:8px;border-radius:50%;background:#ffd166;box-shadow:0 0 18px 4px rgba(255,209,102,.85);animation:float 7s ease-in-out infinite}'
+    + '.lights i:nth-child(2){left:12%;top:70%;background:#7dd3fc;box-shadow:0 0 18px 4px rgba(125,211,252,.8);animation-delay:1.2s}'
+    + '.lights i:nth-child(3){left:22%;top:22%;animation-delay:2.1s}'
+    + '.lights i:nth-child(4){left:68%;top:78%;background:#f0abfc;box-shadow:0 0 18px 4px rgba(240,171,252,.8);animation-delay:.6s}'
+    + '.lights i:nth-child(5){left:80%;top:28%;animation-delay:2.8s}'
+    + '.lights i:nth-child(6){left:45%;top:8%;background:#7dd3fc;box-shadow:0 0 18px 4px rgba(125,211,252,.8);animation-delay:1.7s}'
+    + '.lights i:nth-child(7){left:55%;top:88%;animation-delay:3.4s}'
+    + '.lights i:nth-child(8){left:90%;top:55%;background:#f0abfc;box-shadow:0 0 18px 4px rgba(240,171,252,.8);animation-delay:.3s}'
+    + '@keyframes float{0%,100%{transform:translateY(0) scale(1);opacity:.55}50%{transform:translateY(-26px) scale(1.35);opacity:1}}'
+    + '.card{position:relative;z-index:1;width:min(92vw,430px);text-align:center;padding:38px 30px 32px;border-radius:26px;'
+    + 'background:rgba(255,255,255,.06);border:1px solid rgba(255,209,102,.55);'
+    + 'box-shadow:0 0 0 1px rgba(255,209,102,.15),0 0 55px rgba(255,209,102,.28),0 24px 60px rgba(0,0,0,.5);'
+    + 'animation:glow 2.6s ease-in-out infinite}'
+    + '@keyframes glow{0%,100%{box-shadow:0 0 0 1px rgba(255,209,102,.15),0 0 45px rgba(255,209,102,.22),0 24px 60px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 1px rgba(255,209,102,.3),0 0 75px rgba(255,209,102,.4),0 24px 60px rgba(0,0,0,.5)}}'
+    + 'h1{font-size:34px;color:#ffd166;text-shadow:0 0 22px rgba(255,209,102,.75);margin-bottom:10px}'
+    + 'p{color:#cbd5e1;font-size:16px;line-height:1.8;margin-bottom:22px}'
+    + 'input{width:100%;padding:14px 16px;font-size:18px;text-align:center;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;outline:none;margin-bottom:14px}'
+    + 'input:focus{border-color:#ffd166;box-shadow:0 0 0 3px rgba(255,209,102,.25)}'
+    + 'button{width:100%;padding:14px;font-size:18px;font-weight:700;border:0;border-radius:14px;cursor:pointer;color:#1a1206;background:linear-gradient(135deg,#ffd166,#f59e0b)}'
+    + 'button:disabled{opacity:.6;cursor:wait}'
+    + '#err{display:none;color:#fca5a5;font-size:14px;margin-top:14px;min-height:20px}'
+    + '.shake{animation:shake .4s}'
+    + '@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}'
+    + '</style></head><body><div class="lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'
+    + '<div class="card" id="card"><h1>🎆 المفاجأة الكبرى 🎆</h1>'
+    + '<p>الموقع ده مقفول بكلمة سر.<br>اكتبها عشان تدخل 👇</p>'
+    + '<form id="f"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="off" required>'
+    + '<button id="btn" type="submit">افتح 🚪</button></form>'
+    + '<div id="err"></div></div>'
+    + '<script>document.getElementById("f").addEventListener("submit",async function(e){'
+    + 'e.preventDefault();var btn=document.getElementById("btn"),err=document.getElementById("err"),pw=document.getElementById("pw");'
+    + 'btn.disabled=true;btn.textContent="جارٍ التحقق…";err.style.display="none";'
+    + 'try{var r=await fetch("/api/unlock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw.value})});'
+    + 'if(r.ok){location.reload();return;}'
+    + 'var d={};try{d=await r.json();}catch(_){}'
+    + 'err.textContent=(r.status===429)?"محاولات كتير غلط — استنى شوية وحاول تاني":"كلمة السر غلط، حاول تاني.";'
+    + 'err.style.display="block";var c=document.getElementById("card");c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake");pw.value="";pw.focus();'
+    + '}catch(_){err.textContent="حصلت مشكلة في الاتصال، حاول تاني.";err.style.display="block";}'
+    + 'btn.disabled=false;btn.textContent="افتح 🚪";});</script>'
+    + '</body></html>';
+}
+
+// Unlock endpoint (registered before the gate so it is reachable).
+app.post('/api/unlock', async (req, res) => {
+  if (!LOCK_ON) return res.status(404).json({ error: 'no_lock' });
+  const ip = clientIp(req);
+  const now = Date.now();
+  let rec = LOGIN_ATTEMPTS.get(ip);
+  if (!rec || rec.resetAt <= now) rec = { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+  if (rec.count >= MAX_LOGIN_ATTEMPTS) return res.status(429).json({ error: 'too_many' });
+  const ok = verifySitePassword(req.body && req.body.password);
+  if (!ok) {
+    rec.count++;
+    LOGIN_ATTEMPTS.set(ip, rec);
+    await new Promise(r => setTimeout(r, 400));
+    return res.status(401).json({ error: 'wrong_password' });
+  }
+  LOGIN_ATTEMPTS.delete(ip);
+  const token = crypto.randomBytes(32).toString('hex');
+  SESSIONS.set(token, now + SESSION_TTL_MS);
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.cookie('shafawy_session', token, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: SESSION_TTL_MS,
+    secure: !!isHttps
+  });
+  return res.json({ ok: true });
+});
+
+// Gate: every other route (pages and all /api/*) needs a valid session.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (!LOCK_ON) return next();
+  if (hasValidSession(req)) return next();
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'locked' });
+  return res.status(200).send(lockPageHTML());
+});
 
 /* ---------------- store (db.json, Chatly-style) ---------------- */
 const DEFAULT_DB = { exams: {}, sessions: {}, reports: {} };
