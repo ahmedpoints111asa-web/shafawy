@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<script>try{var _t=localStorage.getItem('shafawy-theme');if(_t==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}document.documentElement.classList.add('js')</script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -36,6 +37,43 @@
     /* --- layout --- */
     --max:1040px;
   }
+  /* --- light theme (toggle in header, saved in localStorage) --- */
+  [data-theme="light"]{
+    --bg:#f4f1ea; --bg2:#ece7db;
+    --card:#ffffff; --card2:#faf8f2;
+    --field:#ffffff;
+    --line:#e3ddcc; --line2:#cfc6ae;
+    --ink:#1c2a27; --ink-2:#33423e; --mut:#5c6f68; --mut-2:#7a8a83;
+    --gold2:#a8741a;
+    --teal:#0d9488;
+    --green:#059669;
+    --red-bg:#fdecec;
+    --shadow:0 12px 32px rgba(60,50,20,.14);
+    --sh-lg:0 20px 48px rgba(60,50,20,.18);
+    --sh-sm:0 2px 8px rgba(60,50,20,.10);
+  }
+  [data-theme="light"] body{
+    background:
+      radial-gradient(900px 480px at 88% -8%, rgba(240,178,62,.20), transparent 60%),
+      radial-gradient(760px 420px at 4% 0%, rgba(45,212,191,.14), transparent 55%),
+      linear-gradient(180deg,#f7f4ec,#efeadd 55%,#f4f1ea);
+  }
+  [data-theme="light"] header{background:rgba(247,244,236,.92)}
+  [data-theme="light"] .tbar-track{background:#e9e4d4}
+  [data-theme="light"] .prog{background:#e9e4d4}
+  [data-theme="light"] .timer{background:#fffdf6}
+  [data-theme="light"] .bubble{background:linear-gradient(180deg,#fffdf6,#faf6ea)}
+  [data-theme="light"] .tag{background:#f3efe2}
+  [data-theme="light"] input:focus,[data-theme="light"] select:focus,[data-theme="light"] textarea:focus{background:#fffdf6}
+  [data-theme="light"] .flag{color:#b91c1c}
+  [data-theme="light"] .v.correct{color:#047857}
+  [data-theme="light"] .v.partial{color:#b45309}
+  [data-theme="light"] .v.wrong{color:#b91c1c}
+  [data-theme="light"] .ok{color:#047857}
+  [data-theme="light"] .err{color:#b91c1c}
+  [data-theme="light"] .gaze-pill.ok{color:#047857}
+  [data-theme="light"] .gaze-pill.away{color:#b45309}
+  [data-theme="light"] .gaze-pill.noface{color:#b91c1c}
   html{scroll-behavior:smooth}
   ::selection{background:rgba(240,178,62,.35);color:#fff}
   body{
@@ -116,6 +154,9 @@
   .tag{font-size:12px;font-weight:700;border-radius:var(--r-full);padding:4px 11px;background:#0c1514;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
   .tag.fallback{color:#fbbf24;border-color:rgba(251,191,36,.4);background:var(--amber-soft)}
   .tag.gemini{color:#4ade80;border-color:rgba(74,222,128,.4);background:var(--green-soft)}
+  .tag.mistral{color:#f0abfc;border-color:rgba(240,171,252,.4);background:rgba(240,171,252,.10)}
+  .tag.openrouter{color:#7dd3fc;border-color:rgba(125,211,252,.4);background:rgba(125,211,252,.10)}
+  .tag.cloudflare{color:#fdba74;border-color:rgba(253,186,116,.4);background:rgba(253,186,116,.10)}
   .report-score{font-size:58px;font-weight:900;line-height:1;color:var(--gold2);font-variant-numeric:tabular-nums;margin-top:10px}
   .grade{display:inline-block;background:linear-gradient(135deg,var(--gold),#e59a1f);color:#241a00;font-weight:800;font-size:14px;border-radius:var(--r-full);padding:5px 18px;margin-top:10px}
   .qrow{border-top:1px solid var(--line);padding:14px 2px}
@@ -210,6 +251,44 @@
   .origin-list{margin:6px 0;padding-inline-start:20px;color:var(--mut);font-size:14px;line-height:1.8}
   .footer{text-align:center;color:var(--mut);font-size:13px;margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
   .footer b{color:var(--gold2)}
+  /* --- interactive layer: route, glow, reveal, theme --- */
+  .hero-route{position:relative;height:112px;margin:-6px 0 18px;overflow:hidden}
+  .hero-route svg{width:100%;height:100%;display:block}
+  .hero-route path{fill:none;stroke:rgba(240,178,62,.55);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+  .hero-route path.p2{stroke:rgba(45,212,191,.45)}
+  .hero-route.in path{animation:routeDraw 2.4s ease .2s forwards}
+  .hero-route.in path.p2{animation-delay:.6s}
+  @keyframes routeDraw{to{stroke-dashoffset:0}}
+  .route-node{position:absolute;bottom:22px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,var(--gold),#e07b1f);box-shadow:0 6px 18px rgba(240,178,62,.4);animation:nodeFloat 3.2s ease-in-out infinite;transform:translate(calc(var(--px,0)*7px),calc(var(--py,0)*7px));pointer-events:none}
+  .route-node.n2{background:linear-gradient(135deg,#2dd4bf,#0d9488);box-shadow:0 6px 18px rgba(45,212,191,.35);animation-delay:.6s}
+  .route-node.n3{background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 6px 18px rgba(52,211,153,.35);animation-delay:1.2s}
+  @keyframes nodeFloat{0%,100%{margin-bottom:0}50%{margin-bottom:10px}}
+  .card,.stat{position:relative}
+  .card::after,.stat::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(240,178,62,.14),transparent 70%);opacity:0;transition:opacity .25s;pointer-events:none}
+  .card:hover::after,.stat:hover::after{opacity:1}
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:0;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font-size:18px;cursor:pointer;flex:none;padding:0;transition:border-color .15s,background .15s}
+  .theme-btn:hover{border-color:rgba(240,178,62,.55);background:var(--gold-soft)}
+  /* voice picker + replay */
+  .voice-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .voice-row label{margin:0;font-size:14px}
+  .voice-row select{flex:1;min-width:180px;width:auto}
+  .who-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+  .who-row .who{margin-bottom:0}
+  /* camera heading */
+  .cam-title{font-size:16px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  /* explain + exam-questions boxes (were inline styles; classes so light theme works) */
+  .explain-box{margin-top:10px;background:#0c2b16;border:1px solid #166534;border-radius:12px;padding:10px 12px}
+  [data-theme="light"] .explain-box{background:#e7f6ec;border-color:#86c79b}
+  .eq-box{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1514}
+  [data-theme="light"] .eq-box{background:#faf6ea}
+  @media (prefers-reduced-motion:reduce){
+    .js .reveal{opacity:1;transform:none;transition:none}
+    .hero-route path{animation:none;stroke-dashoffset:0}
+    .route-node{animation:none}
+    .auth-lights i{animation:none}
+  }
   @media(min-width:900px){
     .hero h1{font-size:32px}
   }
@@ -245,6 +324,7 @@
     .print-target .grade{color:#fff!important;background:#b45309!important}
     .print-target .tag{border-color:#999!important;color:#333!important}
     .print-target p, .print-target .note{color:#333!important}
+    .card::after,.stat::after{display:none!important}
     .no-print{display:none!important}
   }
 </style>
@@ -257,6 +337,7 @@
     <div class="sp"></div>
     <span class="pill">الممتحن: <b>مانو 🤖</b></span>
     <span class="pill" id="llmPill">النموذج: …</span>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="تبديل الوضع الفاتح/الداكن">🌙</button>
   </div>
 </header>
 <main>
@@ -267,7 +348,7 @@
 
   <!-- ============ TEACHER ============ -->
   <section id="view-teacher">
-    <div class="card auth-card" id="teacherAuth">
+    <div class="card auth-card reveal" id="teacherAuth">
       <div class="auth-lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="auth-body">
         <h2>🔐 دخول المعلم</h2>
@@ -296,20 +377,27 @@
     </div>
     <div id="teacherDash" class="hide">
       <div class="user-bar"><span>👩‍🏫 مسجّل دخول باسم: <b id="teacherName"></b></span><button class="btn-ghost btn-sm" onclick="doLogout()">🚪 تسجيل الخروج</button></div>
-    <div class="hero">
+    <div class="hero reveal">
       <span class="hero-badge">🎙️ امتحان شفوي بالذكاء الاصطناعي</span>
       <h1>امتحن طلابك بالصوت — <span class="gold-text">مع مانو</span></h1>
       <p>ارفع نص الدرس، ومانو يجهّز الأسئلة منه ويمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى مش بالحفظ، ويسجّل علامات الغش ويطلع التقرير فوراً.</p>
       <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>👁️ مراقبة النظر بالكاميرا</span><span>📊 تقرير فوري لكل طالب</span></div>
     </div>
 
-    <div class="stats" id="statsRow">
+    <div class="hero-route reveal" aria-hidden="true">
+      <svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path pathLength="1" d="M0,100 C150,20 300,110 500,60 S850,10 1000,80"/><path class="p2" pathLength="1" d="M0,112 C200,60 350,112 550,82 S850,52 1000,96"/></svg>
+      <span class="route-node n1" style="left:10%">🎙️</span>
+      <span class="route-node n2" style="left:46%">📝</span>
+      <span class="route-node n3" style="left:80%">📊</span>
+    </div>
+
+    <div class="stats reveal" id="statsRow">
       <div class="stat"><div class="stat-num" id="statExams">0</div><div class="stat-label">📝 امتحان</div></div>
       <div class="stat"><div class="stat-num" id="statReports">0</div><div class="stat-label">📊 تقرير طالب</div></div>
       <div class="stat"><div class="stat-num" id="statAvg">—</div><div class="stat-label">⭐ متوسط الدرجات</div></div>
     </div>
 
-    <div class="card">
+    <div class="card reveal">
       <h2>اعمل امتحان شفوي جديد</h2>
       <p>ارفع نص الدرس ومانو يجهز الأسئلة منه — أو اكتب الأسئلة بنفسك. الأسئلة دايماً من الدرس بس، والتقييم بالمعنى مش بالحفظ.</p>
       <div class="row">
@@ -339,13 +427,13 @@
       <p id="createMsg"></p>
     </div>
 
-    <div class="card">
+    <div class="card reveal">
       <h2>الامتحانات</h2>
       <input id="examSearch" class="exam-search" placeholder="🔍 ابحث في الامتحانات… (العنوان أو المادة)" oninput="renderExams()">
       <div id="examList"><p>جارٍ التحميل…</p></div>
     </div>
 
-    <div class="card">
+    <div class="card reveal">
       <h2>تقارير الطلاب</h2>
       <p>الدرجة، نقاط القوة والضعف، وعلامات الاشتباه بالغش (التأخير في الإجابة وغيره).</p>
       <div style="margin-bottom:10px"><button class="btn-ghost" onclick="loadReports()">↻ حدّث التقارير</button></div>
@@ -356,7 +444,7 @@
 
   <!-- ============ STUDENT ============ -->
   <section id="view-student" class="hide">
-    <div class="card" id="stuStart">
+    <div class="card reveal" id="stuStart">
       <h2>ابدأ امتحانك الشفوي</h2>
       <p>مانو هيسألك صوت، وانت تجاوب صوت أو كتابة. جاوب بفهمك وبأسلوبك — مش لازم نفس كلام الكتاب. ولو اتأخرت كتير في الإجابة أو بصيت بعيد عن الشاشة هيتسجل ده كملاحظة للمعلم.</p>
       <label>اسمك</label>
@@ -377,20 +465,27 @@
       <div class="mano">
         <div class="avatar">🦸</div>
         <div class="bubble">
-          <div class="who">مانو — الممتحن</div>
+          <div class="who-row"><div class="who">مانو — الممتحن</div><button class="btn-ghost btn-sm" onclick="replayMano()" title="اسمع كلام مانو تاني">🔊 اسمع تاني</button></div>
           <div id="manoText">…</div>
           <div class="prog"><i id="progBar" style="width:0%"></i></div>
           <small class="note" id="progText"></small>
         </div>
       </div>
       <div class="timer-row"><span class="timer" id="examTimer">⏱️ 00:00</span><small class="note">الوقت المنقضي في الامتحان</small></div>
+      <div class="voice-row">
+        <label for="voicePick">🔊 صوت مانو:</label>
+        <select id="voicePick" onchange="onVoicePick()"></select>
+        <button class="btn-ghost btn-sm" onclick="testVoice()">▶️ جرّب الصوت</button>
+      </div>
+      <p class="note" id="voiceHint"></p>
       <div class="cam-box" id="camBox">
+        <div class="cam-title">👁️ كاميرا مراقبة نظر الطالب <span class="tag">اختيارية</span></div>
         <div class="cam-row">
           <video id="camVideo" class="cam-preview hide" autoplay muted playsinline></video>
           <div class="cam-info">
-            <button class="btn-ghost btn-sm" id="camBtn" onclick="toggleCamera()">📷 شغّل الكاميرا</button>
+            <button class="btn-ghost btn-sm" id="camBtn" onclick="toggleCamera()">📷 شغّل كاميرا مراقبة النظر</button>
             <div><span class="gaze-pill" id="gazeState">👁️ الكاميرا متوقفة</span></div>
-            <p class="note" id="camNote" style="margin-top:8px">الكاميرا اختيارية — بتابع بس انت باصص للشاشة ولا لأ. الفيديو مش بيترفع خالص، وكل المعالجة على جهازك.</p>
+            <p class="note" id="camNote" style="margin-top:8px">الكاميرا اختيارية — مانو بيتابع عين الطالب بتبص فين (في النص، شمال، يمين، فوق، تحت) ويسجّل البص بعيد عن الشاشة كملاحظة للمعلم. الفيديو مش بيترفع خالص، وكل المعالجة على جهاز الطالب.</p>
             <p class="note" id="gazeCount"></p>
           </div>
         </div>
@@ -415,7 +510,7 @@
         <button class="btn-ghost" onclick="finishExam()">🏁 إنهاء الامتحان وعرض التقرير</button>
       </div>
       <p id="turnMsg"></p>
-      <div id="explainBox" class="hide" style="margin-top:10px;background:#0c2b16;border:1px solid #166534;border-radius:12px;padding:10px 12px"></div>
+      <div id="explainBox" class="explain-box hide"></div>
     </div>
 
     <div class="card hide" id="stuReport"></div>
@@ -441,13 +536,18 @@ function showView(v) {
   $('view-student').classList.toggle('hide', v !== 'student');
   $('tabTeacher').classList.toggle('on', v === 'teacher');
   $('tabStudent').classList.toggle('on', v === 'student');
-  if (v === 'student') loadStudentExams();
-  if (v === 'teacher') { stopCamera(); if (teacherUser) { loadExams(); loadReports(); } }
+  if (v === 'student') { loadStudentExams(); revealVisible($('view-student')); }
+  if (v === 'teacher') { stopCamera(); if (teacherUser) { loadExams(); loadReports(); } revealVisible($('view-teacher')); }
+}
+function llmName(llm) {
+  return llm === 'gemini' ? 'Gemini ⚡' : llm === 'mistral' ? 'Mistral 🌪️' : llm === 'groq' ? 'Groq ⚡' :
+    llm === 'openrouter' ? 'OpenRouter 🔀' : llm === 'cloudflare' ? 'Cloudflare ☁️' : 'تجريبي محلي';
 }
 async function loadConfig() {
   try {
     const c = await api('/api/config');
-    $('llmPill').innerHTML = 'النموذج: <b>' + (c.llm === 'gemini' ? 'Gemini ' + c.model + ' ⚡' : c.llm === 'mistral' ? 'Mistral ' + c.model + ' 🌪️' : c.llm === 'groq' ? 'Groq ' + c.model + ' ⚡' : 'وضع تجريبي محلي (من غير مفتاح)') + '</b>';
+    const label = { gemini: 'Gemini ' + c.model + ' ⚡', mistral: 'Mistral ' + c.model + ' 🌪️', groq: 'Groq ' + c.model + ' ⚡', openrouter: 'OpenRouter ' + c.model + ' 🔀', cloudflare: 'Cloudflare ' + c.model + ' ☁️' }[c.llm] || 'وضع تجريبي محلي (من غير مفتاح)';
+    $('llmPill').innerHTML = 'النموذج: <b>' + esc(label) + '</b>';
   } catch (e) { $('llmPill').textContent = 'النموذج: غير متصل'; }
 }
 
@@ -475,6 +575,7 @@ function showTeacherDash(username) {
   $('teacherName').textContent = username;
   $('teacherAuth').classList.add('hide');
   $('teacherDash').classList.remove('hide');
+  revealVisible($('teacherDash'));
   loadExams(); loadReports(); loadStats();
 }
 function toggleAuthMode(ev, toRegister) {
@@ -534,10 +635,10 @@ function renderExams() {
   const list = (window._exams || []).filter(e => !q || ((e.title || '') + ' ' + (e.subject || '')).includes(q));
   $('examList').innerHTML = list.length ? list.map(e =>
     '<div class="exam-item"><div style="flex:1"><b>' + esc(e.title) + '</b><small>' + esc(e.subject || '') + ' • ' + e.questionCount + ' أسئلة • ' + esc(e.difficulty) + '</small></div>' +
-    '<span class="tag ' + (e.llm === 'gemini' ? 'gemini' : e.llm === 'mistral' ? 'mistral' : 'fallback') + '">' + (e.llm === 'gemini' ? 'Gemini ⚡' : e.llm === 'mistral' ? 'Mistral 🌪️' : e.llm === 'groq' ? 'Groq ⚡' : 'تجريبي محلي') + '</span>' +
+    '<span class="tag ' + (['gemini', 'mistral', 'openrouter', 'cloudflare'].includes(e.llm) ? e.llm : 'fallback') + '">' + llmName(e.llm) + '</span>' +
     '<button class="btn-ghost btn-sm" onclick="toggleExam(\'' + e.id + '\', this)">عرض الأسئلة</button>' +
     '<button class="btn-ghost btn-sm btn-danger" onclick="deleteExam(\'' + e.id + '\')">🗑️ حذف</button></div>' +
-    '<div class="hide" id="eq-' + e.id + '" style="border:1px dashed var(--line);border-radius:12px;padding:12px;margin:0 0 8px;background:#0c1514">' +
+    '<div class="hide eq-box" id="eq-' + e.id + '">' +
     e.questions.map(qq => '<div class="qrow"><b>س' + qq.n + ':</b> ' + esc(qq.text) + (qq.modelAnswer ? '<br><span class="note">✓ الإجابة النموذجية: ' + esc(qq.modelAnswer) + '</span>' : '') + '</div>').join('') + '</div>'
   ).join('') : '<p>لا توجد امتحانات مطابقة — جرّب كلمة بحث تانية.</p>';
 }
@@ -562,9 +663,10 @@ async function loadStats() {
     const rp = await api('/api/reports');
     const exams = ex.exams || [];
     const reps = rp.reports || [];
-    $('statExams').textContent = exams.length;
-    $('statReports').textContent = reps.length;
-    $('statAvg').textContent = reps.length ? Math.round(reps.reduce((s, r) => s + (r.percent || 0), 0) / reps.length) + '%' : '—';
+    countUp($('statExams'), exams.length);
+    countUp($('statReports'), reps.length);
+    const avg = reps.length ? Math.round(reps.reduce((s, r) => s + (r.percent || 0), 0) / reps.length) : null;
+    countUp($('statAvg'), avg, '%');
   } catch (e) { /* stats are best-effort */ }
 }
 /* ---------- lesson file upload (client-side extraction) ---------- */
@@ -671,7 +773,7 @@ async function createExam() {
       questionCount: Number($('exCount').value) || 5,
       lessonText: $('exLesson').value, questions: manual.length ? manual : undefined
     }) });
-    msg.innerHTML = '<span class="ok">✅ الامتحان جاهز: ' + esc(j.exam.title) + ' — ' + j.exam.questionCount + ' أسئلة (' + (j.exam.llm === 'gemini' ? 'Gemini ⚡' : j.exam.llm === 'mistral' ? 'Mistral 🌪️' : j.exam.llm === 'groq' ? 'Groq ⚡' : 'وضع تجريبي محلي') + ').</span>';
+    msg.innerHTML = '<span class="ok">✅ الامتحان جاهز: ' + esc(j.exam.title) + ' — ' + j.exam.questionCount + ' أسئلة (' + llmName(j.exam.llm) + ').</span>';
     $('exLesson').value = ''; $('exManual').value = '';
     loadExams();
   } catch (e) { msg.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
@@ -786,20 +888,118 @@ function setQuestion(q) {
   resetWriteTrack();
   questionShownAt = Date.now();
 }
+/* ---------- examiner voice (TTS) ----------
+   The examiner speaks فصحى. Pronunciation is fixed through voice choice,
+   not by slowing down (rate stays natural, 1.0):
+   - Chrome returns an empty voice list at first, so we listen for
+     voiceschanged; without this the browser default (often a non-Arabic
+     voice reading Arabic) is used — the main cause of the bad sound.
+   - Arabic voices are ranked by quality (natural/neural first, then
+     Google/Microsoft cloud voices) and the best one is auto-picked.
+   - The teacher/student can override it in the picker; the choice is
+     saved in localStorage for the presentation device.
+   - Emoji/markdown/URLs are stripped so they are not read aloud, and
+     speech goes sentence by sentence (clearer pauses; avoids Chrome
+     cutting off long utterances). */
+const VOICE_KEY = 'shafawy-voice';
+let ttsVoices = [];     // Arabic voices found on this device, best first
+let chosenVoice = null; // SpeechSynthesisVoice, or null = browser default
+function voiceScore(v) {
+  const name = (v.name || '').toLowerCase();
+  const lang = (v.lang || '').toLowerCase();
+  let s = 0;
+  if (/natural|neural/.test(name)) s += 60;
+  if (/google/.test(name)) s += 35;
+  if (/microsoft/.test(name) && /online/.test(name)) s += 30;
+  else if (/microsoft/.test(name)) s += 10;
+  if (/premium|enhanced/.test(name)) s += 15;
+  if (!v.localService) s += 5; // cloud voices are usually clearer
+  if (lang === 'ar-sa') s += 8;
+  else if (lang === 'ar-eg') s += 6;
+  else if (lang === 'ar-xa') s += 4;
+  else s += 2;
+  return s;
+}
+function refreshVoices() {
+  if (!('speechSynthesis' in window)) { updateVoiceUI(); return; }
+  const all = speechSynthesis.getVoices() || [];
+  ttsVoices = all
+    .filter(v => /^ar([-_]|$)/i.test(v.lang || '') || /arabic|العربية/i.test(v.name || ''))
+    .sort((a, b) => voiceScore(b) - voiceScore(a));
+  let saved = null;
+  try { saved = localStorage.getItem(VOICE_KEY); } catch (e) {}
+  chosenVoice = (saved && ttsVoices.find(v => v.voiceURI === saved || v.name === saved)) || ttsVoices[0] || null;
+  updateVoiceUI();
+}
+function updateVoiceUI() {
+  const sel = $('voicePick'), hint = $('voiceHint');
+  if (!sel) return;
+  if (!('speechSynthesis' in window)) {
+    sel.innerHTML = '<option value="">الصوت مش مدعوم على المتصفح ده</option>';
+    sel.disabled = true;
+    if (hint) hint.textContent = '⚠️ المتصفح ده مش بيدعم نطق الصوت — جرّب كروم أو إيدج. الأسئلة هتظهر مكتوبة عادي.';
+    return;
+  }
+  if (!ttsVoices.length) {
+    sel.innerHTML = '<option value="">الصوت الافتراضي للجهاز</option>';
+    sel.disabled = true;
+    if (hint) hint.textContent = '⚠️ مفيش صوت عربي على الجهاز ده، فالنطق ممكن يبقى وحش — جرّب متصفح كروم أو إيدج، أو ثبّت صوت عربي من إعدادات الجهاز.';
+    return;
+  }
+  sel.disabled = false;
+  sel.innerHTML = ttsVoices.map(v =>
+    '<option value="' + esc(v.voiceURI) + '"' + (chosenVoice && v.voiceURI === chosenVoice.voiceURI ? ' selected' : '') + '>' +
+    esc(v.name) + ' (' + esc(v.lang) + ')</option>').join('');
+  if (hint) hint.textContent = 'لو النطق مش عاجبك، جرّب صوت تاني من القائمة — اختيارك بيتحفظ على الجهاز ده.';
+}
+function onVoicePick() {
+  const sel = $('voicePick');
+  const v = ttsVoices.find(x => x.voiceURI === sel.value);
+  if (v) {
+    chosenVoice = v;
+    try { localStorage.setItem(VOICE_KEY, v.voiceURI); } catch (e) {}
+  }
+}
+function testVoice() {
+  speakText('أهلاً بك في امتحان شفوي. أنا مانو، وسأطرح عليك الأسئلة واحداً تلو الآخر.');
+}
+function replayMano() { if (lastReply) speakText(lastReply); }
+/* Remove emoji, markdown and URLs so they are not read aloud. */
+function cleanForSpeech(text) {
+  return String(text || '')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ')
+    .replace(/[*_#>`~|•·]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function speakText(text) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const clean = cleanForSpeech(text);
+    if (!clean) return;
+    speechSynthesis.cancel();
+    const parts = clean.match(/[^.؟!…]+[.؟!…]*/g) || [clean];
+    parts.map(p => p.trim()).filter(Boolean).forEach(part => {
+      const u = new SpeechSynthesisUtterance(part);
+      if (chosenVoice) { u.voice = chosenVoice; u.lang = chosenVoice.lang || 'ar-SA'; }
+      else u.lang = 'ar-SA'; // the examiner speaks فصحى
+      u.rate = 1.0; // natural speed — clarity comes from the voice, not slowing down
+      u.pitch = 1.0;
+      speechSynthesis.speak(u);
+    });
+  } catch (e) { /* voice is best-effort; text is always shown */ }
+}
 function sayMano(text) {
   lastReply = text;
   $('manoText').textContent = text;
-  try {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar-EG';
-    const vs = speechSynthesis.getVoices();
-    const v = vs.find(x => /ar[-_]EG/i.test(x.lang)) || vs.find(x => /^ar/i.test(x.lang));
-    if (v) u.voice = v;
-    u.rate = 0.95;
-    speechSynthesis.speak(u);
-  } catch (e) { /* voice is best-effort; text is always shown */ }
+  speakText(text);
+}
+function initVoices() {
+  if (!('speechSynthesis' in window)) { updateVoiceUI(); return; }
+  refreshVoices();
+  if (typeof speechSynthesis.addEventListener === 'function') speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+  else speechSynthesis.onvoiceschanged = refreshVoices;
 }
 /* ---------- camera gaze monitoring (on-device only) ----------
    The camera is opt-in and the video NEVER leaves the student's device.
@@ -814,7 +1014,7 @@ const GAZE_AWAY_MIN_MS = 2000; // a look-away must last this long to count
 const GAZE_NOFACE_MIN_MS = 3000; // a missing face must last this long to count
 let camStream = null, camOn = false, camStarting = false, gazeUnavailable = false;
 let faceLandmarker = null, gazeTimer = null, lastVideoTime = -1;
-let gazeTracker = null;
+let gazeTracker = null, gazeHistory = [];
 function createGazeTracker() {
   const t = {
     state: 'off', since: 0, events: [],
@@ -845,10 +1045,11 @@ function createGazeTracker() {
   return t;
 }
 /* Landmark indices (MediaPipe 478-point face mesh): 1 nose tip, 13 upper lip,
-   33 left-eye outer corner, 133 left-eye inner corner, 263 right-eye outer
-   corner, 362 right-eye inner corner, 468 left iris, 473 right iris.
-   Returns a rough direction only — 'center' | 'left' | 'right' | 'up' |
-   'down' | 'noface'. Thresholds are deliberately loose: only clear,
+   33/133 eye corners with iris 468 and lids 159/145, 263/362 eye corners
+   with iris 473 and lids 386/374. This is true eye-direction tracking:
+   horizontal AND vertical iris position inside each eye, combined with head
+   yaw/pitch. Returns a rough direction only — 'center' | 'left' | 'right' |
+   'up' | 'down' | 'noface'. Thresholds are deliberately loose: only clear,
    sustained deviations count (the tracker adds the 2s/3s rule on top). */
 function classifyGaze(lm) {
   if (!lm || !lm.length || !lm[1] || !lm[33] || !lm[263]) return 'noface';
@@ -872,6 +1073,19 @@ function classifyGaze(lm) {
   const rR = eyeGaze(lm[263], lm[362], lm[473]);
   const ratios = [rL, rR].filter(v => v != null);
   const irisSide = ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 0.5;
+  // Vertical iris position between the eyelids: ~0.5 level, higher = eyes
+  // looking down, lower = looking up. Catches eye movement even when the
+  // head stays still (e.g. looking down at a phone or a book).
+  function eyeGazeY(upper, lower, iris) {
+    if (!upper || !lower || !iris) return null;
+    const d = lower.y - upper.y;
+    if (d < faceW * 0.04) return null; // blink / closed eye — ignore this frame's vertical
+    return (iris.y - upper.y) / d;
+  }
+  const vL = eyeGazeY(lm[159], lm[145], lm[468]);
+  const vR = eyeGazeY(lm[386], lm[374], lm[473]);
+  const vRatios = [vL, vR].filter(v => v != null);
+  const irisVert = vRatios.length ? vRatios.reduce((a, b) => a + b, 0) / vRatios.length : 0.5;
   // Pitch: nose height between the eye line and the mouth (0.5 = level).
   const eyeY = (le.y + re.y) / 2;
   const mouthY = lm[13] ? lm[13].y : eyeY + 0.2;
@@ -879,8 +1093,8 @@ function classifyGaze(lm) {
   const pitch = span > 1e-4 ? (nose.y - eyeY) / span : 0.5;
   if (yaw > 0.15 || irisSide > 0.72) return 'left';
   if (yaw < -0.15 || irisSide < 0.28) return 'right';
-  if (pitch > 0.78) return 'down';
-  if (pitch < 0.22) return 'up';
+  if (pitch > 0.78 || irisVert > 0.70) return 'down';
+  if (pitch < 0.22 || irisVert < 0.30) return 'up';
   return 'center';
 }
 function setGazeUI(cls, text) {
@@ -891,11 +1105,11 @@ function setGazeUI(cls, text) {
 }
 function updateGazeUI(state) {
   const map = {
-    center: ['ok', '👁️ بيبص في النص'],
-    left: ['away', '👁️ بيبص شمال'],
-    right: ['away', '👁️ بيبص يمين'],
-    up: ['away', '👁️ بيبص لفوق'],
-    down: ['away', '👁️ بيبص لتحت'],
+    center: ['ok', '👁️ عينه بتبص في النص'],
+    left: ['away', '👁️ عينه بتبص شمال'],
+    right: ['away', '👁️ عينه بتبص يمين'],
+    up: ['away', '👁️ عينه بتبص لفوق'],
+    down: ['away', '👁️ عينه بتبص لتحت'],
     noface: ['noface', '📷 وشه مش باين']
   };
   const m = map[state] || map.center;
@@ -917,13 +1131,14 @@ function stopCameraTracks() {
 }
 function stopCamera() {
   if (gazeTimer) { clearInterval(gazeTimer); gazeTimer = null; }
+  gazeHistory = [];
   stopCameraTracks();
   if (faceLandmarker) { try { faceLandmarker.close(); } catch (e) {} faceLandmarker = null; }
   camOn = false;
   const v = $('camVideo');
   if (v) { v.classList.add('hide'); v.srcObject = null; }
   const b = $('camBtn');
-  if (b) { b.textContent = '📷 شغّل الكاميرا'; b.disabled = false; }
+  if (b) { b.textContent = '📷 شغّل كاميرا مراقبة النظر'; b.disabled = false; }
   setGazeUI('', '👁️ الكاميرا متوقفة');
 }
 async function createLandmarker(vision) {
@@ -967,8 +1182,9 @@ async function startCamera() {
   camStarting = false; camOn = true;
   gazeTracker = createGazeTracker();
   gazeTracker.state = 'center'; gazeTracker.since = Date.now();
+  gazeHistory = [];
   $('camBtn').textContent = '⏹️ إيقاف الكاميرا';
-  setGazeUI('ok', '👁️ بيبص في النص');
+  setGazeUI('ok', '👁️ عينه بتبص في النص');
   lastVideoTime = -1;
   gazeTimer = setInterval(detectGazeFrame, GAZE_FPS_MS);
 }
@@ -981,7 +1197,15 @@ function detectGazeFrame() {
   let res = null;
   try { res = faceLandmarker.detectForVideo(video, performance.now()); } catch (e) { return; }
   const lm = res && res.faceLandmarks && res.faceLandmarks[0];
-  const state = classifyGaze(lm || null);
+  const raw = classifyGaze(lm || null);
+  // Majority of the last 3 frames (~0.6s): single-frame flicker and blinks
+  // must not reset the sustained look-away timer.
+  gazeHistory.push(raw);
+  if (gazeHistory.length > 3) gazeHistory.shift();
+  const counts = {};
+  gazeHistory.forEach(s => { counts[s] = (counts[s] || 0) + 1; });
+  let state = raw, best = 0;
+  Object.keys(counts).forEach(s => { if (counts[s] > best) { best = counts[s]; state = s; } });
   gazeTracker.update(state, Date.now());
   updateGazeUI(state);
 }
@@ -990,11 +1214,20 @@ function toggleCamera() {
   startCamera();
 }
 /* Current gaze totals for the server (null when the camera never ran or
-   nothing was recorded — then no gaze flags appear in the report). */
+   nothing was recorded — then no gaze flags appear in the report).
+   Non-mutating: an episode still in progress is included once it passes
+   the minimum duration, without ending it, so the tracker keeps timing. */
 function gazeSummary() {
   if (!gazeTracker) return null;
-  if (camOn) gazeTracker.finish(Date.now());
   const s = gazeTracker.summary();
+  const cur = gazeTracker.state;
+  const durMs = Date.now() - gazeTracker.since;
+  if ((cur === 'left' || cur === 'right' || cur === 'up' || cur === 'down') && durMs >= GAZE_AWAY_MIN_MS) {
+    s.lookAwayCount += 1;
+    s.lookAwaySeconds += Math.round(durMs / 1000);
+  } else if (cur === 'noface' && durMs >= GAZE_NOFACE_MIN_MS) {
+    s.faceMissingCount += 1;
+  }
   return (s.lookAwayCount || s.faceMissingCount) ? s : null;
 }
 
@@ -1132,7 +1365,69 @@ function showStudentReport(rep) {
     '<button class="btn-amber" onclick="location.reload()">امتحان جديد</button></div>';
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-loadConfig(); checkAuth();
+/* ---------- interactive layer: theme, counters, glow, reveal ---------- */
+function toggleTheme() {
+  const root = document.documentElement;
+  const light = root.getAttribute('data-theme') === 'light';
+  if (light) { root.removeAttribute('data-theme'); $('themeBtn').textContent = '🌙'; }
+  else { root.setAttribute('data-theme', 'light'); $('themeBtn').textContent = '☀️'; }
+  try { localStorage.setItem('shafawy-theme', light ? 'dark' : 'light'); } catch (e) {}
+}
+function countUp(el, target, suffix) {
+  if (!el) return;
+  if (target === null || target === undefined) { el.textContent = '—'; return; }
+  suffix = suffix || '';
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = target + suffix; return; }
+  const from = parseInt(el.textContent, 10) || 0;
+  if (from === target) { el.textContent = target + suffix; return; }
+  const t0 = performance.now(), dur = 700;
+  (function tick(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3))) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+/* Reveal elements already in the viewport (safety net for containers that
+   were hidden until login / tab switch; IntersectionObserver does the rest). */
+function revealVisible(root) {
+  if (!root) return;
+  requestAnimationFrame(() => {
+    root.querySelectorAll('.reveal:not(.in)').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0) el.classList.add('in');
+    });
+  });
+}
+(function initInteractive() {
+  try {
+    if (document.documentElement.getAttribute('data-theme') === 'light') $('themeBtn').textContent = '☀️';
+  } catch (e) {}
+  // scroll reveal
+  try {
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  } catch (e) { document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); }); }
+  // mouse glow on cards/stats (delegated, cheap)
+  document.addEventListener('mousemove', function (e) {
+    const t = e.target && e.target.closest ? e.target.closest('.card,.stat') : null;
+    if (!t) return;
+    const r = t.getBoundingClientRect();
+    t.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+    t.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+  }, { passive: true });
+  // hero route parallax
+  const route = document.querySelector('.hero-route');
+  if (route) {
+    route.addEventListener('mousemove', function (e) {
+      const r = route.getBoundingClientRect();
+      route.style.setProperty('--px', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(2));
+      route.style.setProperty('--py', ((e.clientY - r.top) / r.height * 2 - 1).toFixed(2));
+    }, { passive: true });
+  }
+})();
+loadConfig(); checkAuth(); initVoices();
 </script>
 </body>
 </html>
