@@ -278,6 +278,27 @@
   .who-row .who{margin-bottom:0}
   /* camera heading */
   .cam-title{font-size:16px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  /* mandatory camera: required badge, card states, steps, blocked banner */
+  .tag-required{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.5);color:#fca5a5}
+  [data-theme="light"] .tag-required{background:#fdecec;border-color:#e5a3a3;color:#b91c1c}
+  .cam-card{border:1px solid rgba(251,191,36,.45)}
+  .cam-card.cam-ok{border-color:rgba(74,222,128,.5)}
+  .cam-card.cam-pulse{animation:camPulse 1s ease 2}
+  @keyframes camPulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}50%{box-shadow:0 0 0 6px rgba(251,191,36,.35)}}
+  .steps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+  .step{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r-full);padding:6px 14px}
+  .step .step-num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:12.5px;flex:none}
+  .step.done{color:#4ade80;border-color:rgba(74,222,128,.5);border-style:solid}
+  .step.done .step-num{background:var(--green-soft);border-color:rgba(74,222,128,.5)}
+  .step.ready{color:var(--ink);border-color:rgba(240,178,62,.55);border-style:solid}
+  [data-theme="light"] .step.done{color:#047857}
+  .step-arrow{color:var(--mut);font-weight:800}
+  .btn-locked{opacity:.45;filter:grayscale(.6)}
+  .blocked-banner{margin-top:14px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.55);border-radius:12px;padding:14px 16px}
+  .blocked-banner b{color:#fca5a5;font-size:16px}
+  .blocked-banner p{margin:6px 0 10px;color:var(--ink-2);font-size:14.5px;line-height:1.7}
+  [data-theme="light"] .blocked-banner{background:#fdecec;border-color:#e5a3a3}
+  [data-theme="light"] .blocked-banner b{color:#b91c1c}
   /* explain + exam-questions boxes (were inline styles; classes so light theme works) */
   .explain-box{margin-top:10px;background:#0c2b16;border:1px solid #166534;border-radius:12px;padding:10px 12px}
   [data-theme="light"] .explain-box{background:#e7f6ec;border-color:#86c79b}
@@ -288,6 +309,7 @@
     .hero-route path{animation:none;stroke-dashoffset:0}
     .route-node{animation:none}
     .auth-lights i{animation:none}
+    .cam-card.cam-pulse{animation:none}
   }
   @media(min-width:900px){
     .hero h1{font-size:32px}
@@ -381,7 +403,7 @@
       <span class="hero-badge">🎙️ امتحان شفوي بالذكاء الاصطناعي</span>
       <h1>امتحن طلابك بالصوت — <span class="gold-text">مع مانو</span></h1>
       <p>ارفع نص الدرس، ومانو يجهّز الأسئلة منه ويمتحن الطالب شفوياً بالصوت، يقيّم بالمعنى مش بالحفظ، ويسجّل علامات الغش ويطلع التقرير فوراً.</p>
-      <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>👁️ مراقبة النظر بالكاميرا</span><span>📊 تقرير فوري لكل طالب</span></div>
+      <div class="hero-chips"><span>✅ الأسئلة من الدرس بس</span><span>🎯 تدريب مع شرح</span><span>⚠️ كشف التأخير</span><span>👁️ كاميرا مراقبة النظر إجبارية</span><span>📊 تقرير فوري لكل طالب</span></div>
     </div>
 
     <div class="hero-route reveal" aria-hidden="true">
@@ -447,6 +469,11 @@
     <div class="card reveal" id="stuStart">
       <h2>ابدأ امتحانك الشفوي</h2>
       <p>مانو هيسألك صوت، وانت تجاوب صوت أو كتابة. جاوب بفهمك وبأسلوبك — مش لازم نفس كلام الكتاب. ولو اتأخرت كتير في الإجابة أو بصيت بعيد عن الشاشة هيتسجل ده كملاحظة للمعلم.</p>
+      <div class="steps" id="startSteps">
+        <span class="step" id="stepCam"><span class="step-num">1</span> شغّل الكاميرا (إجبارية) 📷</span>
+        <span class="step-arrow">←</span>
+        <span class="step" id="stepStart"><span class="step-num">2</span> ابدأ الامتحان 🎙️</span>
+      </div>
       <label>اسمك</label>
       <input id="stuName" placeholder="مثال: أحمد">
       <label>اختار الامتحان</label>
@@ -456,9 +483,23 @@
         <option value="exam">📝 امتحان رسمي</option>
         <option value="training">🎯 تدريب (مع تلميحات وشرح بعد كل سؤال)</option>
       </select>
-      <div style="margin-top:14px"><button class="btn-green" onclick="startExam()">🎙️ ابدأ الامتحان مع مانو</button></div>
+      <div style="margin-top:14px"><button class="btn-green btn-locked" id="btnStart" onclick="startExam()">🎙️ ابدأ الامتحان مع مانو</button></div>
+      <p class="note" id="startGateHint">📷 الكاميرا إجبارية — لازم تشغّلها الأول، الامتحان مش هيبدأ من غيرها.</p>
       <p id="stuMsg"></p>
-      <p class="note">جاوب بالصوت (المايك بيشتغل في كروم وأندرويد) أو اكتب إجابتك. الكاميرا اختيارية — لو شغّلتها، مانو بيتابع بس انت باصص للشاشة ولا لأ، والفيديو مش بيترفع خالص.</p>
+      <p class="note">جاوب بالصوت (المايك بيشتغل في كروم وأندرويد) أو اكتب إجابتك. الكاميرا إجبارية طول الامتحان — مانو بيتابع بس انت باصص للشاشة ولا لأ، والفيديو مش بيترفع خالص.</p>
+    </div>
+
+    <div class="card cam-card" id="camCard">
+      <div class="cam-title">👁️ كاميرا مراقبة نظر الطالب <span class="tag tag-required">إجبارية</span></div>
+      <div class="cam-row">
+        <video id="camVideo" class="cam-preview hide" autoplay muted playsinline></video>
+        <div class="cam-info">
+          <button class="btn-ghost btn-sm" id="camBtn" onclick="toggleCamera()">📷 شغّل كاميرا مراقبة النظر</button>
+          <div><span class="gaze-pill" id="gazeState">👁️ الكاميرا متوقفة</span></div>
+          <p class="note" id="camNote" style="margin-top:8px">الكاميرا إجبارية — الامتحان مش هيبدأ من غيرها، ولو وقفت أثناء الامتحان الإجابة هتتوقف لحد ما تشغّلها تاني. مانو بيتابع عين الطالب بتبص فين (في النص، شمال، يمين، فوق، تحت) ويسجّل البص بعيد عن الشاشة كملاحظة للمعلم. الفيديو مش بيترفع خالص، وكل المعالجة على جهاز الطالب.</p>
+          <p class="note" id="gazeCount"></p>
+        </div>
+      </div>
     </div>
 
     <div class="card hide" id="stuExamBox">
@@ -478,17 +519,10 @@
         <button class="btn-ghost btn-sm" onclick="testVoice()">▶️ جرّب الصوت</button>
       </div>
       <p class="note" id="voiceHint"></p>
-      <div class="cam-box" id="camBox">
-        <div class="cam-title">👁️ كاميرا مراقبة نظر الطالب <span class="tag">اختيارية</span></div>
-        <div class="cam-row">
-          <video id="camVideo" class="cam-preview hide" autoplay muted playsinline></video>
-          <div class="cam-info">
-            <button class="btn-ghost btn-sm" id="camBtn" onclick="toggleCamera()">📷 شغّل كاميرا مراقبة النظر</button>
-            <div><span class="gaze-pill" id="gazeState">👁️ الكاميرا متوقفة</span></div>
-            <p class="note" id="camNote" style="margin-top:8px">الكاميرا اختيارية — مانو بيتابع عين الطالب بتبص فين (في النص، شمال، يمين، فوق، تحت) ويسجّل البص بعيد عن الشاشة كملاحظة للمعلم. الفيديو مش بيترفع خالص، وكل المعالجة على جهاز الطالب.</p>
-            <p class="note" id="gazeCount"></p>
-          </div>
-        </div>
+      <div class="blocked-banner hide" id="camBlocked">
+        <b>⛔ الكاميرا وقفت — الإجابة متوقفة</b>
+        <p>الكاميرا إجبارية طول الامتحان. شغّلها تاني عشان تكمل إجابة — التوقف ده اتسجل كملاحظة للمعلم.</p>
+        <button class="btn-amber btn-sm" onclick="startCamera()">📷 شغّل الكاميرا تاني</button>
       </div>
       <div style="margin-top:14px">
         <h3 id="qText"></h3>
@@ -866,10 +900,28 @@ async function startExam() {
   const msg = $('stuMsg');
   if (!$('stuName').value.trim()) { msg.innerHTML = '<span class="err">اكتب اسمك الأول.</span>'; return; }
   if (!$('stuExam').value) { msg.innerHTML = '<span class="err">مفيش امتحان متاح.</span>'; return; }
+  // Mandatory camera gate: no session is created until the camera is on
+  // AND gaze tracking is running. (Client-side gate — see the camera
+  // section comment; it cannot stop a determined devtools user.)
+  if (!cameraReady()) {
+    msg.innerHTML = '<span class="err">📷 الكاميرا إجبارية — الامتحان مش هيبدأ من غيرها. شغّل كاميرا مراقبة النظر الأول.</span>';
+    const card = $('camCard');
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('cam-pulse'); void card.offsetWidth; card.classList.add('cam-pulse');
+    }
+    return;
+  }
   msg.textContent = 'جارٍ بدء الامتحان…';
   try {
     const j = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ examId: $('stuExam').value, studentName: $('stuName').value.trim(), mode: $('stuMode').value }) });
     sessionId = j.sessionId; totalQ = j.totalQuestions; qNum = 1;
+    examActive = true;
+    camInterruptions = 0; // fresh exam: gaze totals start from zero
+    if (gazeTracker) { gazeTracker.reset(); gazeTracker.state = 'center'; gazeTracker.since = Date.now(); }
+    $('gazeCount').textContent = '';
+    setAnswerBlocked(false);
+    updateCamGateUI(); // stop-button label now warns it pauses answering
     $('stuStart').classList.add('hide');
     $('stuReport').classList.add('hide');
     $('stuExamBox').classList.remove('hide');
@@ -1001,20 +1053,68 @@ function initVoices() {
   if (typeof speechSynthesis.addEventListener === 'function') speechSynthesis.addEventListener('voiceschanged', refreshVoices);
   else speechSynthesis.onvoiceschanged = refreshVoices;
 }
-/* ---------- camera gaze monitoring (on-device only) ----------
-   The camera is opt-in and the video NEVER leaves the student's device.
-   MediaPipe Face Landmarker runs in the browser; only small totals
-   (look-away count/seconds, face-missing count) are sent to the server
-   as suspicion flags — the same flags mechanism as the delay flag. */
+/* ---------- camera gaze monitoring (MANDATORY, on-device only) ----------
+   The camera is required: the exam cannot start until the camera is on
+   AND gaze tracking is running, and if the camera stops mid-exam the
+   answer controls are disabled until it is restarted (the interruption
+   is recorded as a report flag). The video NEVER leaves the student's
+   device — MediaPipe Face Landmarker runs in the browser and only small
+   totals (look-away count/seconds, face-missing count, camera
+   interruptions) are sent to the server as suspicion flags.
+   Honest limit: this is a client-side gate. A determined user with
+   browser devtools could bypass it; true enforcement is impossible for
+   a web camera. It stops honest mistakes and casual camera-off starts,
+   and records interruptions — it is not proof against tampering. */
 const MP_VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const MP_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const MP_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const GAZE_FPS_MS = 200; // ~5 fps on a downscaled frame, to avoid lag
 const GAZE_AWAY_MIN_MS = 2000; // a look-away must last this long to count
 const GAZE_NOFACE_MIN_MS = 3000; // a missing face must last this long to count
-let camStream = null, camOn = false, camStarting = false, gazeUnavailable = false;
+let camStream = null, camOn = false, camStarting = false;
 let faceLandmarker = null, gazeTimer = null, lastVideoTime = -1;
 let gazeTracker = null, gazeHistory = [];
+let examActive = false;      // a session is running (started, report not shown yet)
+let camInterruptions = 0;    // camera losses during the active exam (report flag)
+let camBlocked = false;      // answer controls disabled because the camera is off mid-exam
+/* Camera on AND gaze tracking running — the condition for starting the
+   exam and for answering during it. */
+function cameraReady() {
+  return !!(camOn && gazeTimer && camStream && camStream.active);
+}
+/* Reflect camera state in the required-step UI: step 1 check, start
+   button locked/unlocked look, hint text, camera card border. */
+function updateCamGateUI() {
+  const ready = cameraReady();
+  const card = $('camCard');
+  if (card) card.classList.toggle('cam-ok', ready);
+  const stepCam = $('stepCam'), stepStart = $('stepStart');
+  if (stepCam) {
+    stepCam.classList.toggle('done', ready);
+    const num = stepCam.querySelector('.step-num');
+    if (num) num.textContent = ready ? '✓' : '1';
+  }
+  if (stepStart) stepStart.classList.toggle('ready', ready);
+  const btn = $('btnStart');
+  if (btn) btn.classList.toggle('btn-locked', !ready);
+  const hint = $('startGateHint');
+  if (hint) hint.textContent = ready
+    ? '✅ الكاميرا شغالة — تقدر تبدأ الامتحان.'
+    : '📷 الكاميرا إجبارية — لازم تشغّلها الأول، الامتحان مش هيبدأ من غيرها.';
+  const camBtn = $('camBtn');
+  if (camBtn && camOn) camBtn.textContent = examActive ? '⏹️ إيقاف الكاميرا (هيوقف الإجابة)' : '⏹️ إيقاف الكاميرا';
+}
+/* Disable/enable the answer controls (mic + written + submit) while the
+   camera is off mid-exam. Face-missing / look-away never block — only a
+   stopped camera does. Finishing the exam stays available so a student
+   with a broken camera is not trapped (the interruption is flagged). */
+function setAnswerBlocked(blocked) {
+  camBlocked = blocked;
+  ['micBtn', 'answerInput', 'btnSend'].forEach(id => { const el = $(id); if (el) el.disabled = blocked; });
+  const banner = $('camBlocked');
+  if (banner) banner.classList.toggle('hide', !blocked);
+  if (blocked && listening && recog) { try { recog.stop(); } catch (e) {} }
+}
 function createGazeTracker() {
   const t = {
     state: 'off', since: 0, events: [],
@@ -1114,22 +1214,37 @@ function updateGazeUI(state) {
   };
   const m = map[state] || map.center;
   setGazeUI(m[0], m[1]);
+  renderGazeCount();
+}
+function renderGazeCount() {
   const c = gazeTracker ? gazeTracker.lookAwayCount : 0;
   const f = gazeTracker ? gazeTracker.faceMissingCount : 0;
-  $('gazeCount').textContent = (c || f)
-    ? 'مرات البص بعيد: ' + c + (gazeTracker.lookAwaySeconds ? ' (' + gazeTracker.lookAwaySeconds + ' ثانية)' : '') + ' • الوجه اختفى: ' + f + ' مرة'
-    : '';
+  const parts = [];
+  if (c) parts.push('مرات البص بعيد: ' + c + (gazeTracker.lookAwaySeconds ? ' (' + gazeTracker.lookAwaySeconds + ' ثانية)' : ''));
+  if (f) parts.push('الوجه اختفى: ' + f + ' مرة');
+  if (camInterruptions) parts.push('الكاميرا وقفت: ' + camInterruptions + ' مرة');
+  $('gazeCount').textContent = parts.join(' • ');
 }
-function camUnavailable(msg) {
-  gazeUnavailable = true;
+/* Camera could not start. The exam stays blocked either way (mandatory
+   camera, no camera-less fallback); retryable failures keep the button
+   enabled so the student can allow the camera and try again. */
+function camUnavailable(msg, retryable) {
   $('camNote').textContent = msg;
-  setGazeUI('', '👁️ المراقبة متوقفة');
-  $('camBtn').disabled = true;
+  setGazeUI('noface', '⛔ الكاميرا مش شغالة');
+  const b = $('camBtn');
+  if (b) {
+    b.disabled = !retryable;
+    b.textContent = retryable ? '📷 حاول تشغيل الكاميرا تاني' : '📷 شغّل كاميرا مراقبة النظر';
+  }
+  updateCamGateUI();
 }
 function stopCameraTracks() {
   if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
 }
-function stopCamera() {
+/* Shared teardown for every camera stop. Returns whether the camera had
+   actually been on, so callers can tell a real loss from a no-op. */
+function teardownCamera() {
+  const wasOn = camOn;
   if (gazeTimer) { clearInterval(gazeTimer); gazeTimer = null; }
   gazeHistory = [];
   stopCameraTracks();
@@ -1139,7 +1254,38 @@ function stopCamera() {
   if (v) { v.classList.add('hide'); v.srcObject = null; }
   const b = $('camBtn');
   if (b) { b.textContent = '📷 شغّل كاميرا مراقبة النظر'; b.disabled = false; }
-  setGazeUI('', '👁️ الكاميرا متوقفة');
+  return wasOn;
+}
+/* The camera stopped while an exam is running (stream ended, device
+   removed, permission revoked, or the student stopped it / left the
+   student view): record the interruption as a report flag and disable
+   answering until the camera is restarted. */
+function onCameraLostMidExam() {
+  camInterruptions += 1;
+  if (gazeTracker) gazeTracker.finish(Date.now()); // close any sustained episode at the loss moment
+  setGazeUI('noface', '⛔ الكاميرا وقفت');
+  setAnswerBlocked(true);
+  renderGazeCount();
+}
+function stopCamera() {
+  const wasOn = teardownCamera();
+  if (wasOn && examActive) onCameraLostMidExam();
+  else setGazeUI('', '👁️ الكاميرا متوقفة');
+  updateCamGateUI();
+}
+/* The video track ended on its own (camera unplugged, permission revoked
+   in browser settings, another app took the device). Note: calling
+   track.stop() ourselves does NOT fire 'ended', so voluntary stops are
+   handled in stopCamera() and never double-counted here. */
+function onCamTrackEnded() {
+  if (!camOn) return;
+  teardownCamera();
+  if (examActive) onCameraLostMidExam();
+  else {
+    $('camNote').textContent = 'الكاميرا وقفت — شغّلها تاني عشان تبدأ الامتحان. (الكاميرا إجبارية)';
+    setGazeUI('noface', '⛔ الكاميرا وقفت');
+  }
+  updateCamGateUI();
 }
 async function createLandmarker(vision) {
   const fileset = await vision.FilesetResolver.forVisionTasks(MP_WASM_URL);
@@ -1152,9 +1298,9 @@ async function createLandmarker(vision) {
   catch (e) { return await vision.FaceLandmarker.createFromOptions(fileset, opts('CPU')); }
 }
 async function startCamera() {
-  if (camOn || camStarting || gazeUnavailable) return;
+  if (camOn || camStarting) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    camUnavailable('الكاميرا مش مدعومة على المتصفح ده — المراقبة البصرية متوقفة.');
+    camUnavailable('⛔ المتصفح ده مش بيدعم الكاميرا، والكاميرا إجبارية — الامتحان مش هيبدأ هنا. جرّب متصفح كروم أو إيدج على جهاز فيه كاميرا.', false);
     return;
   }
   camStarting = true;
@@ -1163,7 +1309,16 @@ async function startCamera() {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' }, audio: false });
   } catch (e) {
     camStarting = false;
-    camUnavailable('الكاميرا مش شغالة — المراقبة البصرية متوقفة. (اتأكد إنك سمحت للكاميرا من أيقونة القفل جنب العنوان)');
+    const name = (e && e.name) || '';
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      camUnavailable('⛔ إذن الكاميرا مرفوض، والكاميرا إجبارية — الامتحان مش هيبدأ من غيرها. اسمح للكاميرا من أيقونة القفل جنب العنوان، وبعدين دوس "حاول تشغيل الكاميرا تاني".', true);
+    } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      camUnavailable('⛔ مفيش كاميرا على الجهاز ده، والكاميرا إجبارية — الامتحان مش هيبدأ من غيرها. وصّل كاميرا أو جرّب جهاز تاني، وبعدين حاول تاني.', true);
+    } else if (name === 'NotReadableError' || name === 'AbortError') {
+      camUnavailable('⛔ الكاميرا مشغولة أو مش قابلة للتشغيل دلوقتي، والكاميرا إجبارية — الامتحان مش هيبدأ من غيرها. اقفل أي برنامج تاني بيستخدم الكاميرا، وبعدين حاول تاني.', true);
+    } else {
+      camUnavailable('⛔ تعذر تشغيل الكاميرا، وهي إجبارية — الامتحان مش هيبدأ من غيرها. اتأكد إنك سمحت للكاميرا من أيقونة القفل جنب العنوان، وبعدين حاول تاني.', true);
+    }
     return;
   }
   const video = $('camVideo');
@@ -1174,22 +1329,36 @@ async function startCamera() {
     const vision = await import(MP_VISION_URL); // lazy ESM load, only when the camera starts
     faceLandmarker = await createLandmarker(vision);
   } catch (e) {
+    // Stream is on but gaze tracking failed: the exam still must not
+    // start (tracking has to be running), so tear down and allow retry.
     stopCameraTracks();
+    video.classList.add('hide'); video.srcObject = null;
     camStarting = false;
-    camUnavailable('تعذر تشغيل كشف الوجه — المراقبة البصرية متوقفة، والامتحان هيكمل عادي.');
+    camUnavailable('⛔ تعذر تشغيل كشف الوجه (ممكن النت ضعيف)، والكاميرا إجبارية — الامتحان مش هيبدأ من غير مراقبة النظر. اتأكد من النت وحاول تاني.', true);
     return;
   }
   camStarting = false; camOn = true;
-  gazeTracker = createGazeTracker();
+  // If the device is unplugged or permission is revoked mid-exam, the
+  // track fires 'ended' — block answering and flag the interruption.
+  camStream.getVideoTracks().forEach(t => t.addEventListener('ended', onCamTrackEnded));
+  // Keep the same tracker across restarts so gaze totals recorded before
+  // an interruption are not wiped; startExam() resets them per exam.
+  if (!gazeTracker) gazeTracker = createGazeTracker();
   gazeTracker.state = 'center'; gazeTracker.since = Date.now();
   gazeHistory = [];
-  $('camBtn').textContent = '⏹️ إيقاف الكاميرا';
+  $('camNote').textContent = 'الكاميرا شغالة ✅ مانو بيتابع عين الطالب بتبص فين، والفيديو مش بيترفع خالص — كل المعالجة على جهاز الطالب. لو الكاميرا وقفت أثناء الامتحان، الإجابة هتتوقف لحد ما تشغّلها تاني.';
   setGazeUI('ok', '👁️ عينه بتبص في النص');
   lastVideoTime = -1;
   gazeTimer = setInterval(detectGazeFrame, GAZE_FPS_MS);
+  if (examActive && camBlocked) setAnswerBlocked(false); // camera back: answering resumes
+  renderGazeCount();
+  updateCamGateUI();
 }
 function detectGazeFrame() {
   if (!camOn || !faceLandmarker) return;
+  // Safety net: if the stream died without an 'ended' event, treat it
+  // as a camera loss instead of silently freezing the last gaze state.
+  if (!camStream || !camStream.active) { onCamTrackEnded(); return; }
   const video = $('camVideo');
   if (!video || video.readyState < 2 || video.videoWidth === 0) return;
   if (video.currentTime === lastVideoTime) return; // no new frame yet
@@ -1213,22 +1382,26 @@ function toggleCamera() {
   if (camOn) { stopCamera(); return; }
   startCamera();
 }
-/* Current gaze totals for the server (null when the camera never ran or
-   nothing was recorded — then no gaze flags appear in the report).
-   Non-mutating: an episode still in progress is included once it passes
-   the minimum duration, without ending it, so the tracker keeps timing. */
+/* Current gaze totals for the server (null when nothing was recorded —
+   then no gaze flags appear in the report). Non-mutating: an episode
+   still in progress is included once it passes the minimum duration,
+   without ending it, so the tracker keeps timing. Camera interruptions
+   during the exam ride along in the same summary/flag mechanism. */
 function gazeSummary() {
-  if (!gazeTracker) return null;
-  const s = gazeTracker.summary();
-  const cur = gazeTracker.state;
-  const durMs = Date.now() - gazeTracker.since;
-  if ((cur === 'left' || cur === 'right' || cur === 'up' || cur === 'down') && durMs >= GAZE_AWAY_MIN_MS) {
-    s.lookAwayCount += 1;
-    s.lookAwaySeconds += Math.round(durMs / 1000);
-  } else if (cur === 'noface' && durMs >= GAZE_NOFACE_MIN_MS) {
-    s.faceMissingCount += 1;
+  const s = gazeTracker ? gazeTracker.summary()
+    : { lookAwayCount: 0, lookAwaySeconds: 0, faceMissingCount: 0 };
+  if (gazeTracker) {
+    const cur = gazeTracker.state;
+    const durMs = Date.now() - gazeTracker.since;
+    if ((cur === 'left' || cur === 'right' || cur === 'up' || cur === 'down') && durMs >= GAZE_AWAY_MIN_MS) {
+      s.lookAwayCount += 1;
+      s.lookAwaySeconds += Math.round(durMs / 1000);
+    } else if (cur === 'noface' && durMs >= GAZE_NOFACE_MIN_MS) {
+      s.faceMissingCount += 1;
+    }
   }
-  return (s.lookAwayCount || s.faceMissingCount) ? s : null;
+  s.camInterruptions = camInterruptions;
+  return (s.lookAwayCount || s.faceMissingCount || s.camInterruptions) ? s : null;
 }
 
 /* ---------- writing-behavior check (suspicion flags only, never proof) ----------
@@ -1293,6 +1466,7 @@ $('answerInput').addEventListener('keydown', ev => writeTrack.onKeydown(ev));
 $('answerInput').addEventListener('input', ev => writeTrack.onInput(ev));
 $('answerInput').addEventListener('paste', ev => writeTrack.onPaste(ev));
 function toggleMic() {
+  if (camBlocked) { $('turnMsg').innerHTML = '<span class="err">⛔ الكاميرا وقفت — شغّلها تاني عشان تجاوب.</span>'; return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('المتصفح ده مش بيدعم التعرّف على الصوت — اكتب إجابتك في الخانة.'); return; }
   if (listening) { try { recog.stop(); } catch (e) {} return; }
@@ -1313,6 +1487,7 @@ function toggleMic() {
   try { recog.start(); } catch (e) { alert('تعذر تشغيل المايك: ' + e.message); }
 }
 async function sendAnswer() {
+  if (camBlocked) { $('turnMsg').innerHTML = '<span class="err">⛔ الكاميرا وقفت — شغّلها تاني عشان تبعت إجابتك.</span>'; return; }
   const typedVal = ($('answerInput').value || '').trim();
   const spokenVal = (heardText || '').trim();
   const manuallyWritten = writeTrack.handChars > 0 || writeTrack.pasted.length > 0;
@@ -1345,7 +1520,7 @@ async function sendAnswer() {
       setQuestion(j.question);
     }
   } catch (e) { $('turnMsg').innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
-  finally { $('btnSend').disabled = false; resetWriteTrack(); }
+  finally { $('btnSend').disabled = camBlocked; resetWriteTrack(); }
 }
 async function finishExam() {
   if (!sessionId) return;
@@ -1356,7 +1531,10 @@ async function finishExam() {
 }
 function showStudentReport(rep) {
   stopTimer();
+  examActive = false; // exam over: stopping the camera now is not an interruption
+  setAnswerBlocked(false);
   stopCamera();
+  $('camCard').classList.add('hide');
   $('stuExamBox').classList.add('hide');
   $('stuReport').classList.remove('hide');
   $('progBar').style.width = '100%';
@@ -1427,7 +1605,7 @@ function revealVisible(root) {
     }, { passive: true });
   }
 })();
-loadConfig(); checkAuth(); initVoices();
+loadConfig(); checkAuth(); initVoices(); updateCamGateUI();
 </script>
 </body>
 </html>

@@ -859,7 +859,7 @@ function majorityLLM(sess) {
    Everything here is a suspicion signal — never proof, never auto-fail. */
 function sanitizeGaze(g) {
   const n = (v, cap) => { const x = Math.floor(Number(v) || 0); return Number.isFinite(x) ? Math.max(0, Math.min(cap, x)) : 0; };
-  return { lookAwayCount: n(g.lookAwayCount, 999), lookAwaySeconds: n(g.lookAwaySeconds, 36000), faceMissingCount: n(g.faceMissingCount, 999) };
+  return { lookAwayCount: n(g.lookAwayCount, 999), lookAwaySeconds: n(g.lookAwaySeconds, 36000), faceMissingCount: n(g.faceMissingCount, 999), camInterruptions: n(g.camInterruptions, 999) };
 }
 function gazeFlags(gaze) {
   const out = [];
@@ -867,8 +867,10 @@ function gazeFlags(gaze) {
   const away = gaze.lookAwayCount || 0;
   const secs = gaze.lookAwaySeconds || 0;
   const missing = gaze.faceMissingCount || 0;
+  const interrupted = gaze.camInterruptions || 0;
   if (away > 0) out.push({ type: 'gaze-away', count: away, seconds: secs, note: '👁️ نظر بعيداً عن الشاشة: ' + away + (away === 1 ? ' مرة' : ' مرات') + (secs ? ' (' + secs + ' ثانية)' : '') });
   if (missing > 0) out.push({ type: 'gaze-noface', count: missing, note: '📷 اختفى وجه الطالب من الكاميرا: ' + missing + (missing === 1 ? ' مرة' : ' مرات') });
+  if (interrupted > 0) out.push({ type: 'cam-interrupted', count: interrupted, note: '📷⛔ توقفت الكاميرا أثناء الامتحان: ' + interrupted + (interrupted === 1 ? ' مرة' : ' مرات') + ' (الإجابة توقفت حتى إعادة تشغيلها)' });
   return out;
 }
 function withTimeout(promise, ms, fallback) {
@@ -900,6 +902,7 @@ async function checkAnswerOrigin(answers, writingFlags, extra) {
     const g = extra.gaze;
     if (g.lookAwayCount) behavior.push('كاميرا: نظر بعيداً عن الشاشة ' + g.lookAwayCount + ' مرات (' + (g.lookAwaySeconds || 0) + ' ثانية)');
     if (g.faceMissingCount) behavior.push('كاميرا: الوجه اختفى من الكاميرا ' + g.faceMissingCount + ' مرات');
+    if (g.camInterruptions) behavior.push('كاميرا: توقفت الكاميرا أثناء الامتحان ' + g.camInterruptions + ' مرات');
   }
   const prompt = 'أنت خبير في كشف الغش في الامتحانات الشفوية.\n\n' +
     'مهمتك: احكم هل الإجابات المكتوبة التالية تبدو من كتابة الطالب نفسه، أم مشكوك فيها، أم يُرجَّح أنها مولَّدة بالذكاء الاصطناعي (منسوخة من مصدر خارجي)؟\n\n' +
